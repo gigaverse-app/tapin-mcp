@@ -7,7 +7,7 @@
   },
   "title": "TapIn",
   "description": "Official TapIn MCP server — explore communities, recaps, clips, and manage events with AI.",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "websiteUrl": "https://tapin.io",
   "icons": [
     {
@@ -29,7 +29,7 @@
     {
       "registryType": "npm",
       "identifier": "@tapin.io/tapin-mcp",
-      "version": "0.3.1",
+      "version": "0.4.0",
       "transport": {
         "type": "stdio"
       }

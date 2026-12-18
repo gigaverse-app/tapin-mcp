@@ -57,7 +57,7 @@ Requires **Node.js 22.22.2+ / 24.15+ / 26+** or **Bun** on the same computer as 
 
 ```sh
 # 1. Install the CLI globally
-npm install --global "@tapin.io/tapin-mcp@0.3.1"
+npm install --global "@tapin.io/tapin-mcp@0.4.0"
 
 # 2. Sign in through your browser (saves an encrypted grant in your OS keychain)
 tapin-mcp login --profile dev
@@ -66,7 +66,7 @@ tapin-mcp login --profile dev
 tapin-mcp check --profile dev
 ```
 
-> **Prefer no global install?** Replace `tapin-mcp` with `npx --yes "@tapin.io/tapin-mcp@0.3.1"` or `bunx --bun --package "@tapin.io/tapin-mcp@0.3.1" tapin-mcp`. You can also install the [signed release tarball](https://github.com/gigaverse-app/tapin-mcp/releases/download/v0.3.1/tapin.io-tapin-mcp-0.3.1.tgz) directly.
+> **Prefer no global install?** Replace `tapin-mcp` with `npx --yes "@tapin.io/tapin-mcp@0.4.0"` or `bunx --bun --package "@tapin.io/tapin-mcp@0.4.0" tapin-mcp`. You can also install the [signed release tarball](https://github.com/gigaverse-app/tapin-mcp/releases/download/v0.4.0/tapin.io-tapin-mcp-0.4.0.tgz) directly.
 >
 > **Profiles:** Use the same `--profile` for `login`, `check`, and `serve`. Production uses `prd` (default), staging uses `stg`, and development uses `dev`.
 
@@ -272,7 +272,7 @@ cd tapin-mcp
 npm ci --ignore-scripts
 npm test
 npm pack
-npm install --global --ignore-scripts ./tapin.io-tapin-mcp-0.3.1.tgz
+npm install --global --ignore-scripts ./tapin.io-tapin-mcp-0.4.0.tgz
 ```
 
 For a project-local install, omit `--global` and run `npx --offline --yes "@tapin.io/tapin-mcp" --help` or `bunx --bun --no-install tapin-mcp --help`. You can also run `bun dist/cli.js` directly from a local build.
