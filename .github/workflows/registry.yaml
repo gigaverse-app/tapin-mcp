@@ -17,8 +17,12 @@ jobs:
           persist-credentials: false
       - name: Check the live npm identity
         run: |
-          package="$(jq -r '.name + "@" + .version' package.json)"
-          test "$(npm view "$package" mcpName)" = "$(jq -r .name server.json)"
+          name="$(jq -r .name package.json)"
+          version="$(jq -r .version package.json)"
+          mcp_name="$(jq -r .name server.json)"
+          curl -fsS "https://registry.npmjs.org/$name/$version" | jq -e \
+            --arg name "$name" --arg version "$version" --arg mcp "$mcp_name" \
+            '.name == $name and .version == $version and .mcpName == $mcp'
       - name: Verify publisher and register this repository
         run: |
           archive=mcp-publisher_linux_amd64.tar.gz
