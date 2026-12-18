@@ -240,6 +240,19 @@ emit(
       title: "TapIn",
       description,
       version,
+      websiteUrl: "https://tapin.io",
+      icons: [
+        {
+          src: "https://raw.githubusercontent.com/gigaverse-app/tapin-mcp/main/assets/icon.png",
+          mimeType: "image/png",
+          sizes: ["512x512"],
+        },
+        {
+          src: "https://raw.githubusercontent.com/gigaverse-app/tapin-mcp/main/assets/icon.svg",
+          mimeType: "image/svg+xml",
+          sizes: ["any"],
+        },
+      ],
       packages: [
         {
           registryType: "npm",

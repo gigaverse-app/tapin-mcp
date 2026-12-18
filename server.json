@@ -6,8 +6,25 @@
     "source": "github"
   },
   "title": "TapIn",
-  "description": "Explore TapIn communities, read event recaps and manage events with owner permission.",
+  "description": "Official TapIn MCP server — explore communities, recaps, clips, and manage events with AI.",
   "version": "0.3.1",
+  "websiteUrl": "https://tapin.io",
+  "icons": [
+    {
+      "src": "https://raw.githubusercontent.com/gigaverse-app/tapin-mcp/main/assets/icon.png",
+      "mimeType": "image/png",
+      "sizes": [
+        "512x512"
+      ]
+    },
+    {
+      "src": "https://raw.githubusercontent.com/gigaverse-app/tapin-mcp/main/assets/icon.svg",
+      "mimeType": "image/svg+xml",
+      "sizes": [
+        "any"
+      ]
+    }
+  ],
   "packages": [
     {
       "registryType": "npm",

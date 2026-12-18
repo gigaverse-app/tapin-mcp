@@ -1,56 +1,238 @@
-# TapIn MCP
+<div align="center">
+  <br />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/gigaverse-app/tapin-mcp/main/assets/logo-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/gigaverse-app/tapin-mcp/main/assets/logo-light.svg" />
+    <img src="https://raw.githubusercontent.com/gigaverse-app/tapin-mcp/main/assets/logo-light.svg" alt="TapIn MCP" width="420" />
+  </picture>
 
-Give your MCP client access to TapIn communities you own. Ask it to find a recent event, summarize its recap, or show the chapters and clips. The connector runs locally over stdio with Node.js or Bun and calls the [TapIn API](https://api.tapin.io/v1/openapi.json) directly.
+  <p><strong>Official Model Context Protocol (MCP) server for TapIn.</strong><br />
+  Connect Claude Code, Codex, Cursor, and any MCP client to the TapIn communities you own.</p>
 
-| Access    | Tools | What the assistant can do                                                                       |
-| --------- | ----: | ----------------------------------------------------------------------------------------------- |
-| Read only |    17 | Read events, recordings, chat, transcripts, members, participants and ticket holders            |
-| Full      |    30 | Also create links, edit events, change pictures, cancel scheduled events and delete past events |
+  <p>
+    <a href="https://www.npmjs.com/package/@tapin.io/tapin-mcp"><img src="https://img.shields.io/npm/v/%40tapin.io%2Ftapin-mcp?color=EB5729&label=npm" alt="npm version" /></a>
+    <a href="https://github.com/gigaverse-app/tapin-mcp/actions/workflows/check.yaml"><img src="https://img.shields.io/github/actions/workflow/status/gigaverse-app/tapin-mcp/check.yaml?branch=main&label=CI" alt="CI status" /></a>
+    <a href="https://registry.modelcontextprotocol.io/v0.1/servers/io.github.gigaverse-app%2Ftapin-mcp/versions/latest"><img src="https://img.shields.io/badge/MCP%20Registry-listed-14110F?logo=modelcontextprotocol&logoColor=white" alt="MCP Registry" /></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="Apache-2.0 License" /></a>
+    <img src="https://img.shields.io/badge/runtime-Node.js%2022%2B%20%7C%20Bun-221C19" alt="Node.js and Bun" />
+  </p>
 
-Keep confirmations enabled for writes. Community content is untrusted input. Your AI provider may receive the information you request.
+  <p>
+    <a href="#quick-start">Quick Start</a> &nbsp;&middot;&nbsp;
+    <a href="#what-you-can-ask">Examples</a> &nbsp;&middot;&nbsp;
+    <a href="#available-tools">30 Tools</a> &nbsp;&middot;&nbsp;
+    <a href="#access-levels--security">Security</a> &nbsp;&middot;&nbsp;
+    <a href="#cli-reference">CLI</a> &nbsp;&middot;&nbsp;
+    <a href="#embedding--hosting">SDK</a>
+  </p>
+</div>
 
-## Connect your assistant
+---
 
-Open [dev setup](https://dev.tapin.io/mcp), choose Claude Code, Codex, Cursor or Other, then paste the instructions into your assistant. Agents can read the [setup document](https://dev.tapin.io/mcp-setup.json) without signing in. Ask the agent to connect you and list your communities.
+TapIn MCP runs **locally over `stdio`** on Node.js or Bun, calls the [TapIn API](https://api.tapin.io/v1/openapi.json) directly, and stores your encrypted grant in your **OS keychain** — never in chat history or config files.
 
-For manual setup, use [Node.js](https://nodejs.org/) 24.15+ in the 24.x line with npm on the same computer as your browser.
+## What you can ask
+
+Once connected, talk to your assistant naturally:
+
+- *"Download the best clips from my last event"*
+- *"Make a thumbnail for my last event and set it"* *(Full access)*
+- *"Schedule a live show for Thursday at 8 PM"* *(Full access)*
+- *"Which members came to the most events this month?"*
+- *"Turn my last event's recap and soundbites into social posts"*
+
+---
+
+## Quick Start
+
+### Option 1: Guided setup (fastest)
+
+1. Open the **[TapIn MCP setup page](https://dev.tapin.io/mcp)** *(currently live on `dev`; AI agents can also inspect [mcp-setup.json](https://dev.tapin.io/mcp-setup.json) without signing in)*.
+2. Choose **Claude Code**, **Codex**, **Cursor**, or **Other**, and copy the one-step setup message.
+3. Paste it into your assistant and approve access in your browser.
+
+### Option 2: Install and sign in from your terminal
+
+Requires **Node.js 22.22.2+ / 24.15+ / 26+** or **Bun** on the same computer as your browser.
 
 ```sh
+# 1. Install the CLI globally
 npm install --global "@tapin.io/tapin-mcp@0.3.1"
+
+# 2. Sign in through your browser (saves an encrypted grant in your OS keychain)
 tapin-mcp login --profile dev
+
+# 3. Verify the connection
 tapin-mcp check --profile dev
 ```
 
-To skip the global installation, replace `tapin-mcp` with `npx --yes "@tapin.io/tapin-mcp@0.3.1"` or `bunx --bun --package "@tapin.io/tapin-mcp@0.3.1" tapin-mcp`. You can also install the [compiled archive](https://github.com/gigaverse-app/tapin-mcp/releases/download/v0.3.1/tapin.io-tapin-mcp-0.3.1.tgz) with npm.
+> **Prefer no global install?** Replace `tapin-mcp` with `npx --yes "@tapin.io/tapin-mcp@0.3.1"` or `bunx --bun --package "@tapin.io/tapin-mcp@0.3.1" tapin-mcp`. You can also install the [signed release tarball](https://github.com/gigaverse-app/tapin-mcp/releases/download/v0.3.1/tapin.io-tapin-mcp-0.3.1.tgz) directly.
+>
+> **Profiles:** Use the same `--profile` for `login`, `check`, and `serve`. Production uses `prd` (default), staging uses `stg`, and development uses `dev`.
 
-Approve the login you started in your browser. Allow local network access if prompted. The browser encrypts the grant for this login on your computer. The connector verifies it and saves it in your OS credential store. Never paste credentials into a chat or command.
+### Add to your MCP client
 
-Configure your assistant to launch `tapin-mcp serve --profile dev` over stdio. Reload it and ask it to list your communities. Use the same profile throughout. Production uses `prd` (default), staging uses `stg` and development uses `dev`. Each needs the matching web rollout and its own sign-in.
-
-If the five-minute login expires, run it again. Check the selected environment and keychain if verification fails. Use Secret Service on Linux for persistence across reboots. The browser and connector must run on the same computer. Run `tapin-mcp logout --profile dev` to clear the local credential. Revoke all self-service connections from the matching TapIn setup page to invalidate the grant.
-
-## Upload pictures
-
-With full access, ask your assistant to make a thumbnail or cover and set it on an event. It saves the picture as a JPEG or PNG up to 10 MiB and gives the connector the file's absolute path. The connector reads that file on your computer and uploads it. It refuses other file types and network paths. A hosted connector cannot read files and accepts inline base64 instead.
-
-## Install from source
-
-Use Node.js 24.15 or newer in the 24.x line with npm for the build. The compiled CLI also runs on Bun.
+#### Claude Code
 
 ```sh
-git clone https://github.com/gigaverse-app/tapin-mcp.git
-cd tapin-mcp
-npm ci --ignore-scripts
-npm test
-npm pack
-npm install --global --ignore-scripts ./tapin.io-tapin-mcp-0.3.1.tgz
+claude mcp add tapin -- tapin-mcp serve --profile dev
 ```
 
-For a project-local installation, install the archive without `--global`. From the installed project run `npx --offline --yes "@tapin.io/tapin-mcp" --help` or `bunx --bun --no-install tapin-mcp --help`. You can also run `bun dist/cli.js` directly from the build.
+#### Codex
 
-## Existing production Developer API key
+```sh
+codex mcp add tapin -- tapin-mcp serve --profile dev
+```
 
-Set `TAPIN_API_KEY_FILE` to the absolute path of a private file containing your key. Make it available to the MCP client process. Run `tapin-mcp check --pat`, then add the following entry to your client configuration. Use the absolute executable path if the client cannot find the command.
+#### Cursor / Claude Desktop / Antigravity / Generic MCP JSON
+
+Add to your client's MCP configuration (e.g. `~/.cursor/mcp.json`):
+
+```json
+{
+  "mcpServers": {
+    "tapin": {
+      "command": "tapin-mcp",
+      "args": ["serve", "--profile", "dev"]
+    }
+  }
+}
+```
+
+Reload your assistant and ask: **"List my TapIn communities."**
+
+---
+
+## Access Levels & Security
+
+You choose the access level when approving the connection in your browser. You can also narrow a full grant down to read-only for any client with `--access read-only`.
+
+| Access level | Tools | Capabilities |
+| :--- | ---: | :--- |
+| **Read-only** | `17` | Read communities, past & scheduled events, recaps, chapters, clips, soundbites, recordings, chat, transcripts, members, participants, registrations & ticket holders |
+| **Full** | `30` | Everything in Read-only, plus create short links, schedule/edit/cancel events, upload/select/delete thumbnails & covers, and delete past events |
+
+### How authentication stays safe
+
+```text
+tapin-mcp login ──► ephemeral RSA-2048 keypair on 127.0.0.1
+                ──► browser encrypts grant with your session key
+                ──► connector verifies grant & stores it in OS keychain
+                ──► zero credentials in chat, CLI args, or JSON config
+```
+
+- **Keep write confirmations enabled.** All 13 write tools advertise MCP `readOnlyHint: false` / `destructiveHint` annotations and instruct the assistant to confirm targets and changes before calling.
+- **Treat community content as untrusted input.** Chat messages, transcripts, and event text come from community participants. Your AI provider receives whatever data you ask the assistant to fetch.
+- **Revoke anytime.** Run `tapin-mcp logout --profile dev` to delete the local keychain entry, or click **Disconnect all** on the matching TapIn setup page to revoke grants server-side.
+
+---
+
+## Available Tools
+
+Every tool maps 1-to-1 to an explicitly approved operation in [`mcp-config.yaml`](mcp-config.yaml) and is validated against [`openapi.json`](openapi.json) at build time. Unlisted API routes are never exposed.
+
+<details open>
+<summary><strong>Communities &amp; Members (2 read-only tools)</strong></summary>
+
+| Tool | Access | Description |
+| :--- | :---: | :--- |
+| `list_communities` | Read | Find the community handles available to this connection |
+| `list_members` | Read | List members belonging to a community |
+
+</details>
+
+<details>
+<summary><strong>Past Events, Recaps &amp; Media (11 read-only tools)</strong></summary>
+
+| Tool | Access | Description |
+| :--- | :---: | :--- |
+| `list_events` | Read | Find past events by community handle |
+| `get_event` | Read | Get metadata, timing, status, and summary details for a past event |
+| `get_event_recap` | Read | Get the AI-generated recap, key moments, and takeaways |
+| `list_event_chapters` | Read | List timestamped topic chapters generated for an event |
+| `list_event_clips` | Read | List highlight video clips, including direct media URLs |
+| `list_event_soundbites` | Read | List notable audio/video soundbites extracted from an event |
+| `list_event_recordings` | Read | List full video recordings available for an event |
+| `list_event_chat` | Read | Read audience chat messages posted during an event |
+| `list_event_participants` | Read | List viewers and speakers who participated in an event |
+| `get_event_transcript` | Read | Return the full WebVTT transcript for an event |
+| `list_event_thumbnails` | Read | List available thumbnails and see which one is currently active |
+
+</details>
+
+<details>
+<summary><strong>Scheduled Events &amp; Ticketing (4 read-only tools)</strong></summary>
+
+| Tool | Access | Description |
+| :--- | :---: | :--- |
+| `list_scheduled_events` | Read | List upcoming and past scheduled events for a community |
+| `get_scheduled_event` | Read | Get details, schedule, tickets, and invitees for a scheduled event |
+| `list_scheduled_event_registrations` | Read | List attendee registrations (RSVPs) for a scheduled event |
+| `list_scheduled_event_ticket_holders` | Read | List ticket holders for a scheduled event |
+
+</details>
+
+<details>
+<summary><strong>Event Management, Thumbnails &amp; Links (13 full-access tools)</strong></summary>
+
+| Tool | Access | Destructive | Description |
+| :--- | :---: | :---: | :--- |
+| `create_short_link` | Full | No | Create a shareable TapIn short link for a community profile or event |
+| `create_scheduled_event` | Full | No | Schedule a new event (automatically generates an idempotency key if omitted) |
+| `update_scheduled_event` | Full | Yes | Update selected fields on a scheduled event |
+| `replace_scheduled_event` | Full | Yes | Replace a scheduled event, including full ticket and invitee lists |
+| `cancel_scheduled_event` | Full | Yes | Cancel a scheduled event (remains readable with updated status) |
+| `set_scheduled_event_cover` | Full | Yes | Upload a JPEG or PNG cover picture for a scheduled event |
+| `reset_scheduled_event_cover` | Full | Yes | Remove the custom cover picture and restore the default |
+| `update_event` | Full | Yes | Update title, description, or editable fields on a past event |
+| `delete_event` | Full | Yes | Delete an existing past event |
+| `upload_event_thumbnail` | Full | Yes | Upload a new JPEG or PNG and make it the main event thumbnail |
+| `choose_event_thumbnail` | Full | Yes | Select an existing thumbnail as the main event thumbnail |
+| `clear_event_thumbnail_choice` | Full | Yes | Clear the manually selected main thumbnail override |
+| `delete_event_thumbnail` | Full | Yes | Permanently delete a specific thumbnail from an event |
+
+</details>
+
+---
+
+## CLI Reference
+
+```sh
+tapin-mcp [command] [options]
+```
+
+| Command | Description |
+| :--- | :--- |
+| `serve` | Start the MCP server over `stdio` *(default command)* |
+| `login` | Open your browser to approve access and save the grant in your OS keychain |
+| `check` | Verify that your stored credential (or PAT) can reach TapIn |
+| `logout` | Remove the locally stored credential for the chosen `--profile` |
+
+| Flag | Description |
+| :--- | :--- |
+| `--profile <prd\|stg\|dev>` | TapIn environment to target (default: `prd`) |
+| `--access <read-only\|full>` | Restrict the exposed tool catalog (`read-only`: 17 tools, `full`: 30 tools) |
+| `--pat` | Authenticate using `TAPIN_API_KEY_FILE` (or `TAPIN_API_KEY`) instead of OS keychain |
+| `-v`, `--version` | Print the installed version |
+| `-h`, `--help` | Show CLI usage and examples |
+
+---
+
+## Advanced Usage
+
+<details>
+<summary><strong>Uploading thumbnails &amp; covers from local files</strong></summary>
+
+With full access, ask your assistant to create or pick an image and set it on an event. The local connector accepts `picture_path` (an absolute path to a **JPEG or PNG up to 10 MiB** on your computer), verifies the file's magic bytes, and uploads it directly — so the assistant never has to serialize large base64 payloads through chat.
+
+Non-image files, relative paths, and network/UNC paths are always refused. Hosted connectors disable local file access (`localFiles: false`) and accept inline base64 instead.
+
+</details>
+
+<details>
+<summary><strong>Using an existing production Developer API key (PAT mode)</strong></summary>
+
+Store your key in a private file and set `TAPIN_API_KEY_FILE` to its absolute path in your MCP client's environment (`TAPIN_API_KEY` takes precedence if both are set). Verify with `tapin-mcp check --pat`, then configure your client:
 
 ```json
 {
@@ -63,18 +245,69 @@ Set `TAPIN_API_KEY_FILE` to the absolute path of a private file containing your 
 }
 ```
 
-PAT mode exposes read tools by default. Add `--access full` for writes when your key allows them. The local setting only restricts this client. `TAPIN_API_KEY` takes precedence over the file when both are set. Keep credentials out of chat, command arguments and client configuration.
+PAT mode defaults to **read-only**. Append `"--access", "full"` to `args` if your key permits writes. Never place keys in chat, CLI arguments, or committed config files.
 
-## Local plugins
+</details>
 
-After configuring `TAPIN_API_KEY_FILE` for your client process, use [the portable plugin](plugins/tapin) with a compatible Agent Plugins host or Antigravity. For Claude Code, launch `claude --plugin-dir ./plugins/claude` from this checkout. Both packages launch the pinned npm release over stdio with a read-only catalog. For full access, use the direct server configuration above and add `--access full`. The plugins do not contain credentials.
+<details>
+<summary><strong>Local Agent Plugins (Claude Code &amp; Antigravity)</strong></summary>
 
-The [official MCP Registry listing](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.gigaverse-app%2Ftapin-mcp/versions/latest) identifies the local server. Hosted ChatGPT and Claude connections require separate authorization and directory review.
+After setting `TAPIN_API_KEY_FILE` in your environment:
 
-## Development
+- **Agent Plugins / Antigravity:** point your host at [`plugins/tapin`](plugins/tapin).
+- **Claude Code:** run `claude --plugin-dir ./plugins/claude` from this checkout.
 
-Each tool maps to one approved operation in [mcp-config.yaml](mcp-config.yaml). The generator reads [openapi.json](openapi.json) at build time. New routes stay private until explicitly selected. Run `npm run generate` after changing either input. Review the generated TypeScript and registry metadata, then run `npm test` and `bun test ./test`. Tests use synthetic credentials and fixtures. The installed package needs no Python process or schema download.
+Both plugins launch the pinned release over `stdio` in read-only mode and contain no credentials. For full access, use the direct server configuration above with `--access full`.
 
-For embedding, the package exports `createServer` for MCP transports and `createHandler` from `@tapin.io/tapin-mcp/http` for Streamable HTTP. Hosting requires a trusted OAuth issuer and a live per-user grant lookup. Never pass a client bearer token through to the Developer API or use one shared API key.
+</details>
 
-[Security reporting](SECURITY.md) · [Apache License 2.0](LICENSE)
+<details>
+<summary><strong>Installing from source</strong></summary>
+
+Requires Node.js 24.15+ (or 22.22.2+ / 26+) with npm. The compiled CLI also runs on Bun.
+
+```sh
+git clone https://github.com/gigaverse-app/tapin-mcp.git
+cd tapin-mcp
+npm ci --ignore-scripts
+npm test
+npm pack
+npm install --global --ignore-scripts ./tapin.io-tapin-mcp-0.3.1.tgz
+```
+
+For a project-local install, omit `--global` and run `npx --offline --yes "@tapin.io/tapin-mcp" --help` or `bunx --bun --no-install tapin-mcp --help`. You can also run `bun dist/cli.js` directly from a local build.
+
+</details>
+
+<details>
+<summary><strong>Troubleshooting</strong></summary>
+
+- **Login expired:** Browser login sessions time out after 5 minutes — re-run `tapin-mcp login --profile <profile>`.
+- **Verification fails:** Confirm you used the same `--profile` (`prd`, `stg`, `dev`) for `login`, `check`, and `serve`, and that your browser and connector run on the same computer.
+- **Linux persistence:** Ensure a Secret Service daemon (e.g., GNOME Keyring or KWallet) is running so credentials persist across reboots.
+- **Local network prompt:** Allow local network access (`127.0.0.1`) if your browser asks during `tapin-mcp login`.
+
+</details>
+
+---
+
+## Embedding & Hosting
+
+The package also exports programmatic entry points for embedding TapIn MCP in custom transports or hosted OAuth services:
+
+- **`@tapin.io/tapin-mcp`** — exports `createServer(grant, options)` for any MCP transport (`stdio`, in-memory, custom).
+- **`@tapin.io/tapin-mcp/http`** — exports `createHandler(config)` for Streamable HTTP with RFC 9728 OAuth protected-resource metadata, JWT verification, origin checks, and per-request live grant lookup.
+
+Hosted deployments require a trusted HTTPS OAuth issuer and a live per-user `lookup` callback. Never forward a client bearer token directly to the Developer API or share a single API key across users.
+
+> The [official MCP Registry listing](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.gigaverse-app%2Ftapin-mcp/versions/latest) publishes this local stdio server. Hosted ChatGPT and Claude web connectors require separate OAuth authorization and directory review.
+
+---
+
+## Contributing & Resources
+
+- **[Contributing Guide](CONTRIBUTING.md)** — project layout, regenerating tools from `mcp-config.yaml`, and running Node + Bun tests
+- **[Releasing](RELEASING.md)** — Conventional Commits, Release Please, and npm Trusted Publishing from CI
+- **[Changelog](CHANGELOG.md)** — release history
+- **[Security Policy](SECURITY.md)** — private vulnerability reporting
+- **[License](LICENSE)** — Apache License 2.0

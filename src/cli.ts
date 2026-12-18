@@ -4,7 +4,7 @@ import { parseArgs } from "node:util";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { createServer } from "./index.js";
 import { origins, invoke, type Profile, type Grant } from "./bindings.js";
-import { bindings } from "./generated.js";
+import { bindings, version } from "./generated.js";
 import {
   credentialStore,
   parseCode,
@@ -13,8 +13,33 @@ import {
   SetupError,
 } from "./credentials.js";
 
-const usage =
-  "tapin-mcp [serve|login|check|logout] [--profile prd|stg|dev] [--pat] [--access read-only|full]";
+const shortUsage =
+  "Usage: tapin-mcp [serve|login|check|logout] [--profile prd|stg|dev] [--pat] [--access read-only|full]";
+const helpText = `tapin-mcp v${version} — Connect AI assistants to your TapIn communities and events
+
+${shortUsage}
+
+Commands:
+  serve    Start the MCP server over stdio (default)
+  login    Approve access in your browser and save it in your OS keychain
+  check    Verify your stored credential or API key against TapIn
+  logout   Remove the locally stored credential for the chosen profile
+
+Options:
+  --profile <prd|stg|dev>     TapIn environment (default: prd)
+  --access <read-only|full>   Restrict tools to read-only (17) or allow writes (30)
+  --pat                       Authenticate with TAPIN_API_KEY_FILE / TAPIN_API_KEY
+  -v, --version               Show the installed version
+  -h, --help                  Show this help message
+
+Examples:
+  tapin-mcp login                       Sign in via browser (production)
+  tapin-mcp login --profile dev         Sign in to the dev environment
+  tapin-mcp check                       Verify the active connection
+  tapin-mcp serve                       Run the stdio MCP server
+  tapin-mcp serve --access read-only    Force read-only mode for a full grant
+
+Docs & setup: https://github.com/gigaverse-app/tapin-mcp`;
 async function verify(grant: Grant, profile: Profile) {
   const list = bindings.find((b) => b.tool.name === "list_communities")!;
   const result = await invoke(list, { limit: 1 }, grant, { profile });
@@ -41,11 +66,16 @@ async function main() {
       profile: { type: "string", default: "prd" },
       access: { type: "string" },
       pat: { type: "boolean" },
+      version: { type: "boolean", short: "v" },
       help: { type: "boolean", short: "h" },
     },
   });
   if (values.help) {
-    console.log(usage);
+    console.log(helpText);
+    return;
+  }
+  if (values.version) {
+    console.log("tapin-mcp " + version);
     return;
   }
   const command = positionals[0] ?? "serve",
@@ -59,7 +89,7 @@ async function main() {
     (access !== undefined && access !== "read-only" && access !== "full") ||
     (["login", "logout"].includes(command) && (values.pat || access))
   )
-    throw new SetupError(usage);
+    throw new SetupError(shortUsage + "\nRun tapin-mcp --help for details.");
   let grant: Grant;
   if (values.pat) {
     grant = { access: access ?? "read-only", apiKey: await readPat() };

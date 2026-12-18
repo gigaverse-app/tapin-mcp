@@ -1,7 +1,7 @@
 {
   "name": "tapin",
   "version": "0.3.1",
-  "description": "Explore TapIn communities, read event recaps and manage events with owner permission.",
+  "description": "Official TapIn MCP server — explore communities, recaps, clips, and manage events with AI.",
   "author": {
     "name": "TapIn",
     "url": "https://tapin.io"

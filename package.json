@@ -1,7 +1,28 @@
 {
   "name": "@tapin.io/tapin-mcp",
   "version": "0.3.1",
-  "description": "Explore TapIn communities, read event recaps and manage events with owner permission.",
+  "description": "Official TapIn MCP server — explore communities, recaps, clips, and manage events with AI.",
+  "keywords": [
+    "mcp",
+    "mcp-server",
+    "model-context-protocol",
+    "tapin",
+    "claude",
+    "claude-code",
+    "cursor",
+    "codex",
+    "antigravity",
+    "ai-agent",
+    "ai-assistant",
+    "livestream",
+    "community",
+    "events",
+    "stdio"
+  ],
+  "author": {
+    "name": "TapIn",
+    "url": "https://tapin.io"
+  },
   "mcpName": "io.github.gigaverse-app/tapin-mcp",
   "type": "module",
   "bin": {

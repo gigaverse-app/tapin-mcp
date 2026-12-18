@@ -1,0 +1,41 @@
+name: Bug report
+description: Report an unexpected error, broken tool, or setup issue in TapIn MCP
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please **never** include real API keys, connection codes, tokens, or private community data.
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the bug and what you expected to happen instead.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Run `tapin-mcp ...`
+        2. Ask the assistant to ...
+        3. Observe error ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: TapIn MCP version
+      description: Output of `tapin-mcp --version`
+      placeholder: "0.3.1"
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Client, runtime & OS
+      placeholder: "Claude Code, Node.js 24.15, macOS 15"
+    validations:
+      required: true
