@@ -1,6 +1,6 @@
 {
   "name": "@tapin.io/tapin-mcp",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Explore TapIn communities, read event recaps and manage events with owner permission.",
   "mcpName": "io.github.gigaverse-app/tapin-mcp",
   "type": "module",
