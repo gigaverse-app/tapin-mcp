@@ -11,13 +11,17 @@ Keep confirmations enabled for writes. Community content is untrusted input. You
 
 ## Connect your assistant
 
-Open [dev setup](https://dev.tapin.io/mcp) for assistant instructions, or install [Node.js](https://nodejs.org/) 24.15+ in the 24.x line with npm and run the compiled release on your own computer.
+Open [dev setup](https://dev.tapin.io/mcp), choose Claude Code, Codex, Cursor or Other, then paste the instructions into your assistant. Agents can read the [setup document](https://dev.tapin.io/mcp-setup.json) without signing in. Ask the agent to connect you and list your communities.
+
+For manual setup, use [Node.js](https://nodejs.org/) 24.15+ in the 24.x line with npm on the same computer as your browser.
 
 ```sh
-npm install --global --ignore-scripts "https://github.com/gigaverse-app/tapin-mcp/releases/download/v0.2.0/tapin.io-tapin-mcp-0.2.0.tgz"
+npm install --global "@tapin.io/tapin-mcp@0.2.0"
 tapin-mcp login --profile dev
 tapin-mcp check --profile dev
 ```
+
+To skip the global installation, replace `tapin-mcp` with `npx --yes "@tapin.io/tapin-mcp@0.2.0"` or `bunx --bun --package "@tapin.io/tapin-mcp@0.2.0" tapin-mcp`. You can also install the [compiled archive](https://github.com/gigaverse-app/tapin-mcp/releases/download/v0.2.0/tapin.io-tapin-mcp-0.2.0.tgz) with npm.
 
 Approve the login you started in your browser. Allow local network access if prompted. The browser encrypts the grant for this login on your computer. The connector verifies it and saves it in your OS credential store. Never paste credentials into a chat or command.
 
@@ -40,9 +44,9 @@ npm install --global --ignore-scripts ./tapin.io-tapin-mcp-0.2.0.tgz
 
 For a project-local installation, install the archive without `--global`. From the installed project run `npx --offline --yes "@tapin.io/tapin-mcp" --help` or `bunx --bun --no-install tapin-mcp --help`. You can also run `bun dist/cli.js` directly from the build.
 
-## Connect
+## Existing production Developer API key
 
-**Existing Developer API key.** Set `TAPIN_API_KEY_FILE` to the absolute path of a private file containing your key. Make it available to the MCP client process. Run `tapin-mcp check --pat`, then add the following entry to your client configuration. Use the absolute executable path if the client cannot find the command.
+Set `TAPIN_API_KEY_FILE` to the absolute path of a private file containing your key. Make it available to the MCP client process. Run `tapin-mcp check --pat`, then add the following entry to your client configuration. Use the absolute executable path if the client cannot find the command.
 
 ```json
 {
