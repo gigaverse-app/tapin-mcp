@@ -1,6 +1,6 @@
 {
   "name": "@tapin.io/tapin-mcp",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "description": "Official TapIn MCP server — explore communities, recaps, clips, and manage events with AI.",
   "keywords": [
     "mcp",
