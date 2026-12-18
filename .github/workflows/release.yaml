@@ -5,6 +5,12 @@ name: Release
 on:
   push:
     branches: [main]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag to publish again, such as v0.3.1
+        required: true
+        type: string
 
 permissions: {}
 
@@ -66,7 +72,7 @@ jobs:
 
   build:
     needs: release-please
-    if: needs.release-please.outputs.released == 'true'
+    if: inputs.tag || needs.release-please.outputs.released == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -74,7 +80,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
         with:
-          ref: ${{ needs.release-please.outputs.tag }}
+          ref: refs/tags/${{ inputs.tag || needs.release-please.outputs.tag }}
           persist-credentials: false
       - uses: actions/setup-node@v7.2.0
         with:
@@ -113,8 +119,11 @@ jobs:
         env:
           GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ needs.release-please.outputs.tag }}
+          TAG: ${{ inputs.tag || needs.release-please.outputs.tag }}
       - run: npm publish ./*.tgz --access public --ignore-scripts
+      # npm reports every trusted publishing failure as "need auth". The log has the reason.
+      - if: failure()
+        run: grep -h " oidc " ~/.npm/_logs/*.log
 
   register:
     needs: publish
