@@ -1,0 +1,220 @@
+# Approve exact operations. Unlisted API routes are never exported.
+tools:
+  list_communities:
+    method: GET
+    path: /v1/communities
+    title: List communities
+    access: read
+    destructive: false
+    openWorld: false
+    description: Find the community handles available to this connection.
+  list_events:
+    method: GET
+    path: /v1/communities/{community_handle}/events
+    title: List events
+    access: read
+    destructive: false
+    openWorld: false
+    description: Find past events by community handle. Use the returned IDs to get recaps, chat and recordings.
+  get_event:
+    method: GET
+    path: /v1/communities/{community_handle}/events/{event_id}
+    title: Get event
+    access: read
+    destructive: false
+    openWorld: false
+  list_event_chapters:
+    method: GET
+    path: /v1/communities/{community_handle}/events/{event_id}/chapters
+    title: List event chapters
+    access: read
+    destructive: false
+    openWorld: false
+  list_event_chat:
+    method: GET
+    path: /v1/communities/{community_handle}/events/{event_id}/chat
+    title: List event chat
+    access: read
+    destructive: false
+    openWorld: false
+  list_event_clips:
+    method: GET
+    path: /v1/communities/{community_handle}/events/{event_id}/clips
+    title: List event clips
+    access: read
+    destructive: false
+    openWorld: false
+  list_event_participants:
+    method: GET
+    path: /v1/communities/{community_handle}/events/{event_id}/participants
+    title: List event participants
+    access: read
+    destructive: false
+    openWorld: false
+  get_event_recap:
+    method: GET
+    path: /v1/communities/{community_handle}/events/{event_id}/recap
+    title: Get event recap
+    access: read
+    destructive: false
+    openWorld: false
+  list_event_recordings:
+    method: GET
+    path: /v1/communities/{community_handle}/events/{event_id}/recordings
+    title: List event recordings
+    access: read
+    destructive: false
+    openWorld: false
+  list_event_soundbites:
+    method: GET
+    path: /v1/communities/{community_handle}/events/{event_id}/soundbites
+    title: List event soundbites
+    access: read
+    destructive: false
+    openWorld: false
+  get_event_transcript:
+    method: GET
+    path: /v1/communities/{community_handle}/events/{event_id}/transcript
+    title: Get event transcript
+    access: read
+    destructive: false
+    openWorld: false
+    description: Return the entire WebVTT transcript. Large files may exceed client limits.
+  list_event_thumbnails:
+    method: GET
+    path: /v1/communities/{community_handle}/events/{event_id}/thumbnails
+    title: List event thumbnails
+    access: read
+    destructive: false
+    openWorld: false
+  list_members:
+    method: GET
+    path: /v1/communities/{community_handle}/members
+    title: List members
+    access: read
+    destructive: false
+    openWorld: false
+  list_scheduled_events:
+    method: GET
+    path: /v1/communities/{community_handle}/scheduled-events
+    title: List scheduled events
+    access: read
+    destructive: false
+    openWorld: false
+  get_scheduled_event:
+    method: GET
+    path: /v1/communities/{community_handle}/scheduled-events/{event_id}
+    title: Get scheduled event
+    access: read
+    destructive: false
+    openWorld: false
+  list_scheduled_event_registrations:
+    method: GET
+    path: /v1/communities/{community_handle}/scheduled-events/{event_id}/registrations
+    title: List scheduled event registrations
+    access: read
+    destructive: false
+    openWorld: false
+  list_scheduled_event_ticket_holders:
+    method: GET
+    path: /v1/communities/{community_handle}/scheduled-events/{event_id}/ticket-holders
+    title: List scheduled event ticket holders
+    access: read
+    destructive: false
+    openWorld: false
+  create_short_link:
+    method: POST
+    path: /v1/short-links
+    title: Create short link
+    access: full
+    destructive: false
+    openWorld: false
+  create_scheduled_event:
+    method: POST
+    path: /v1/communities/{community_handle}/scheduled-events
+    title: Create scheduled event
+    description: Schedule an event. Check the time zone, tickets and any invitations before submitting.
+    access: full
+    destructive: false
+    openWorld: false
+  set_scheduled_event_cover:
+    method: POST
+    path: /v1/communities/{community_handle}/scheduled-events/{event_id}/cover-picture
+    title: Set scheduled event cover
+    access: full
+    destructive: true
+    openWorld: false
+  upload_event_thumbnail:
+    method: POST
+    path: /v1/communities/{community_handle}/events/{event_id}/thumbnails
+    title: Upload event thumbnail
+    access: full
+    destructive: true
+    openWorld: false
+    description: Upload a new image and make it the main thumbnail for the event.
+  replace_scheduled_event:
+    method: PUT
+    path: /v1/communities/{community_handle}/scheduled-events/{event_id}
+    title: Replace scheduled event
+    description: Replace a scheduled event, including the complete ticket and invitee lists. Empty lists clear those settings.
+    access: full
+    destructive: true
+    openWorld: false
+  choose_event_thumbnail:
+    method: PUT
+    path: /v1/communities/{community_handle}/events/{event_id}/thumbnails/main
+    title: Choose event thumbnail
+    access: full
+    destructive: true
+    openWorld: false
+  update_scheduled_event:
+    method: PATCH
+    path: /v1/communities/{community_handle}/scheduled-events/{event_id}
+    title: Update scheduled event
+    description: Change selected fields on a scheduled event. Supplying tickets or invitees replaces that entire list.
+    access: full
+    destructive: true
+    openWorld: false
+  update_event:
+    method: PATCH
+    path: /v1/communities/{community_handle}/events/{event_id}
+    title: Update event
+    access: full
+    destructive: true
+    openWorld: false
+  delete_event:
+    method: DELETE
+    path: /v1/communities/{community_handle}/events/{event_id}
+    title: Delete event
+    description: Delete an existing event. Verify both the community and event ID.
+    access: full
+    destructive: true
+    openWorld: false
+  cancel_scheduled_event:
+    method: DELETE
+    path: /v1/communities/{community_handle}/scheduled-events/{event_id}
+    title: Cancel scheduled event
+    access: full
+    destructive: true
+    openWorld: false
+  reset_scheduled_event_cover:
+    method: DELETE
+    path: /v1/communities/{community_handle}/scheduled-events/{event_id}/cover-picture
+    title: Reset scheduled event cover
+    access: full
+    destructive: true
+    openWorld: false
+  clear_event_thumbnail_choice:
+    method: DELETE
+    path: /v1/communities/{community_handle}/events/{event_id}/thumbnails/main
+    title: Clear event thumbnail choice
+    access: full
+    destructive: true
+    openWorld: false
+  delete_event_thumbnail:
+    method: DELETE
+    path: /v1/communities/{community_handle}/events/{event_id}/thumbnails/{thumbnail_id}
+    title: Delete event thumbnail
+    access: full
+    destructive: true
+    openWorld: false

@@ -1,0 +1,21 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.tapin/mcp",
+  "repository": {
+    "url": "https://github.com/gigaverse-app/tapin-mcp",
+    "source": "github"
+  },
+  "title": "TapIn",
+  "description": "Explore TapIn communities, read event recaps and manage events with owner permission.",
+  "version": "0.1.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "@tapin/tapin-mcp",
+      "version": "0.1.0",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}

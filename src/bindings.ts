@@ -1,0 +1,139 @@
+import type { Tool, CallToolResult } from "@modelcontextprotocol/server";
+import { createRequire } from "node:module";
+import type { ValidateFunction } from "ajv";
+
+const validators = createRequire(import.meta.url)("./validators.cjs") as Record<
+  string,
+  ValidateFunction
+>;
+export const origins = {
+  prd: { web: "https://tapin.io", api: "https://api.tapin.io" },
+};
+export type Profile = keyof typeof origins;
+export type Grant = { access: "read-only" | "full"; apiKey: string };
+export type Options = { profile?: Profile; fetch?: typeof globalThis.fetch };
+export type Binding = {
+  tool: Tool;
+  method: string;
+  path: string;
+  params: { path: string[]; query: string[]; header: string[] };
+  body: "application/json" | "multipart/form-data" | null;
+  result: "json" | "vtt" | "empty";
+};
+export function failure(text: string): CallToolResult {
+  return { isError: true, content: [{ type: "text", text }] };
+}
+function imageForm(picture: unknown) {
+  if (typeof picture !== "string") return;
+  const data = Buffer.from(picture, "base64");
+  if (data.byteLength > 10 * 1024 * 1024 || data.toString("base64") !== picture)
+    return;
+  const jpg = data.subarray(0, 3).toString("hex") === "ffd8ff";
+  if (!jpg && data.subarray(0, 8).toString("hex") !== "89504e470d0a1a0a")
+    return;
+  const form = new FormData();
+  form.set(
+    "picture",
+    new Blob([data], { type: jpg ? "image/jpeg" : "image/png" }),
+    jpg ? "picture.jpg" : "picture.png",
+  );
+  return form;
+}
+
+export async function invoke(
+  binding: Binding,
+  args: Record<string, unknown>,
+  grant: Grant,
+  options: Options,
+  signal?: AbortSignal,
+): Promise<CallToolResult> {
+  const { tool, method, params, result } = binding;
+  const validate = validators[tool.name]!;
+  if (!validate(args)) {
+    const problem = validate.errors?.[0];
+    return failure(
+      "Invalid input. " +
+        (problem?.instancePath || "Arguments") +
+        " " +
+        (problem?.message ?? "failed validation") +
+        ".",
+    );
+  }
+  const fields = { ...args };
+  let path = binding.path;
+  for (const name of params.path) {
+    const value = String(fields[name]);
+    if (
+      !value.trim() ||
+      value === "." ||
+      value === ".." ||
+      /[\/\\\x00-\x1f]/.test(value)
+    )
+      return failure("Invalid path field " + name + ".");
+    path = path.replace("{" + name + "}", encodeURIComponent(value));
+    delete fields[name];
+  }
+  const url = new URL(path, origins[options.profile ?? "prd"].api);
+  const headers = new Headers({
+    Authorization: "Api-Key " + grant.apiKey,
+    Accept: result === "vtt" ? "text/vtt" : "application/json",
+  });
+  for (const name of params.query) {
+    if (fields[name] != null) url.searchParams.set(name, String(fields[name]));
+    delete fields[name];
+  }
+  for (const name of params.header) {
+    const value = fields[name];
+    if (value != null) {
+      const trimmed = String(value).trim();
+      if (!/^[ -~]+$/.test(String(value)) || !trimmed || trimmed.length > 255)
+        return failure("Invalid idempotency key.");
+      headers.set(name, trimmed);
+    }
+    delete fields[name];
+  }
+  let body: BodyInit | undefined;
+  if (binding.body === "application/json") {
+    headers.set("Content-Type", binding.body);
+    body = JSON.stringify(fields);
+  } else if (binding.body === "multipart/form-data") {
+    body = imageForm(fields.picture);
+    if (!body) return failure("Provide a base64 JPEG or PNG up to 10 MiB.");
+  }
+  const timeout = AbortSignal.timeout(30000);
+  try {
+    const response = await (options.fetch ?? globalThis.fetch)(url, {
+      method,
+      headers,
+      body,
+      redirect: "error",
+      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+    });
+    if (!response.ok) {
+      const retry = response.headers.get("retry-after");
+      const hint =
+        response.status === 429 && retry && /^\d+$/.test(retry)
+          ? " Retry after " + retry + " seconds."
+          : [401, 403].includes(response.status)
+            ? " Check your connection and community access."
+            : "";
+      await response.body?.cancel();
+      return failure("TapIn returned HTTP " + response.status + "." + hint);
+    }
+    if (result === "empty" && response.status === 204)
+      return { content: [{ type: "text", text: "Completed." }] };
+    if (result === "vtt")
+      return { content: [{ type: "text", text: await response.text() }] };
+    const data = await response.json();
+    if (!data || typeof data !== "object" || Array.isArray(data))
+      return failure("Unexpected TapIn response.");
+    return {
+      structuredContent: data,
+      content: [{ type: "text", text: JSON.stringify(data) }],
+    };
+  } catch {
+    return failure(
+      "TapIn request failed. Check the connection and verify the result before retrying a change.",
+    );
+  }
+}
