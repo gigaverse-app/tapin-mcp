@@ -1,6 +1,6 @@
 {
   "name": "@tapin.io/tapin-mcp",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Explore TapIn communities, read event recaps and manage events with owner permission.",
   "mcpName": "io.github.gigaverse-app/tapin-mcp",
   "type": "module",
@@ -26,7 +26,6 @@
     "check:generated": "node scripts/generate.mjs --check && node scripts/plugins.mjs --check"
   },
   "dependencies": {
-    "@inquirer/password": "7.0.1",
     "@modelcontextprotocol/server": "2.6.0",
     "@napi-rs/keyring": "2.1.3",
     "ajv": "8.20.0",

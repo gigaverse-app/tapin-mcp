@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { browserLogin } from "./login.js";
 import { parseArgs } from "node:util";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { createServer } from "./index.js";
@@ -13,7 +14,7 @@ import {
 } from "./credentials.js";
 
 const usage =
-  "tapin-mcp [serve|login|check|logout] [--pat] [--access read-only|full]";
+  "tapin-mcp [serve|login|check|logout] [--profile prd|stg|dev] [--pat] [--access read-only|full]";
 async function verify(grant: Grant, profile: Profile) {
   const list = bindings.find((b) => b.tool.name === "list_communities")!;
   const result = await invoke(list, { limit: 1 }, grant, { profile });
@@ -37,6 +38,7 @@ async function main() {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
     options: {
+      profile: { type: "string", default: "prd" },
       access: { type: "string" },
       pat: { type: "boolean" },
       help: { type: "boolean", short: "h" },
@@ -47,9 +49,11 @@ async function main() {
     return;
   }
   const command = positionals[0] ?? "serve",
-    profile: Profile = "prd";
+    profile = values.profile as Profile;
   const access = values.access;
   if (
+    !Object.hasOwn(origins, profile) ||
+    (values.pat && profile !== "prd") ||
     positionals.length > 1 ||
     !["serve", "login", "check", "logout"].includes(command) ||
     (access !== undefined && access !== "read-only" && access !== "full") ||
@@ -72,35 +76,36 @@ async function main() {
       return;
     }
     if (command === "login") {
-      if (!process.stdin.isTTY)
-        throw new SetupError("Run login in an interactive terminal.");
-      const [{ default: open }, { default: password }] = await Promise.all([
-        import("open"),
-        import("@inquirer/password"),
-      ]);
-      console.log(
-        "Sign in at " + url + ", choose access and copy your connection code.",
-      );
-      await open(url).catch(() =>
-        console.error("Open the link above to sign in."),
-      );
-      const code = (
-        await password({ message: "TapIn connection code" })
-      ).trim();
-      grant = parseCode(code);
-      await verify(grant, profile);
-      await store.setPassword(code);
-      console.log(
-        "Connected to TapIn (" +
-          profile +
-          ", " +
-          grant.access +
-          "). Restart your MCP client.",
+      const { default: open } = await import("open");
+      await browserLogin(
+        profile,
+        async (code) => {
+          const approved = parseCode(code);
+          await verify(approved, profile);
+          await store.setPassword(code);
+          console.log(
+            "Connected to TapIn (" +
+              profile +
+              ", " +
+              approved.access +
+              "). Reload your assistant.",
+          );
+        },
+        async (address) => {
+          console.log(
+            "Approve access in your browser on this computer. If it doesn't open, visit " +
+              address,
+          );
+          await open(address).catch(() => undefined);
+        },
       );
       return;
     }
     const stored = await store.getPassword();
-    if (!stored) throw new SetupError("Run tapin-mcp login first.");
+    if (!stored)
+      throw new SetupError(
+        "Run tapin-mcp login --profile " + profile + " first.",
+      );
     grant = parseCode(stored);
     grant.access = resolveAccess(grant.access, access);
   }

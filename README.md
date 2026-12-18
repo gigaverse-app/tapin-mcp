@@ -9,14 +9,21 @@ Give your MCP client access to TapIn communities you own. Ask it to find a recen
 
 Keep confirmations enabled for writes. Community content is untrusted input. Your AI provider may receive the information you request.
 
-## Install with npm or Bun
+## Connect your assistant
+
+Open [dev setup](https://dev.tapin.io/mcp) for assistant instructions, or install [Node.js](https://nodejs.org/) 24.15+ in the 24.x line with npm and run the compiled release on your own computer.
 
 ```sh
-npm install --global @tapin.io/tapin-mcp
-tapin-mcp --help
+npm install --global --ignore-scripts "https://github.com/gigaverse-app/tapin-mcp/releases/download/v0.2.0/tapin.io-tapin-mcp-0.2.0.tgz"
+tapin-mcp login --profile dev
+tapin-mcp check --profile dev
 ```
 
-To launch without a global installation, run `npx --yes @tapin.io/tapin-mcp@0.1.1 --help` or `bunx --bun --package @tapin.io/tapin-mcp@0.1.1 tapin-mcp --help`. Replace `--help` with the command you need.
+Approve the login you started in your browser. Allow local network access if prompted. The browser encrypts the grant for this login on your computer. The connector verifies it and saves it in your OS credential store. Never paste credentials into a chat or command.
+
+Configure your assistant to launch `tapin-mcp serve --profile dev` over stdio. Reload it and ask it to list your communities. Use the same profile throughout. Production uses `prd` (default), staging uses `stg` and development uses `dev`. Each needs the matching web rollout and its own sign-in.
+
+If the five-minute login expires, run it again. Check the selected environment and keychain if verification fails. Use Secret Service on Linux for persistence across reboots. The browser and connector must run on the same computer. Run `tapin-mcp logout --profile dev` to clear the local credential. Revoke all self-service connections from the matching TapIn setup page to invalidate the grant.
 
 ## Install from source
 
@@ -28,10 +35,10 @@ cd tapin-mcp
 npm ci --ignore-scripts
 npm test
 npm pack
-npm install --global --ignore-scripts ./tapin.io-tapin-mcp-0.1.1.tgz
+npm install --global --ignore-scripts ./tapin.io-tapin-mcp-0.2.0.tgz
 ```
 
-For a project-local installation, install the archive without `--global`. From the installed project run `npx --offline --yes @tapin.io/tapin-mcp --help` or `bunx --bun --no-install tapin-mcp --help`. You can also run `bun dist/cli.js` directly from the build.
+For a project-local installation, install the archive without `--global`. From the installed project run `npx --offline --yes "@tapin.io/tapin-mcp" --help` or `bunx --bun --no-install tapin-mcp --help`. You can also run `bun dist/cli.js` directly from the build.
 
 ## Connect
 
@@ -49,10 +56,6 @@ For a project-local installation, install the archive without `--global`. From t
 ```
 
 PAT mode exposes read tools by default. Add `--access full` for writes when your key allows them. The local setting only restricts this client. `TAPIN_API_KEY` takes precedence over the file when both are set. Keep credentials out of chat, command arguments and client configuration.
-
-**TapIn sign-in.** Availability depends on the account rollout. Run `tapin-mcp login` in an interactive terminal. Sign in, choose access for your current and future owned communities, then paste the connection code into the hidden prompt. Treat it as a password and clear the clipboard. The CLI checks the credential and saves it in the OS credential store. Use Secret Service on Linux for persistence across reboots.
-
-Run `tapin-mcp check` and remove `--pat` from the configuration above. Restart your client and ask it to list your TapIn communities. Use `--access read-only` to narrow a full connection. To disconnect, stop running clients, run `tapin-mcp logout` and revoke the grant on the TapIn connection page. Local logout alone leaves the upstream credential active.
 
 ## Local plugins
 

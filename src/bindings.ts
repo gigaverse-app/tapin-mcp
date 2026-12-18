@@ -7,6 +7,8 @@ const validators = createRequire(import.meta.url)("./validators.cjs") as Record<
   ValidateFunction
 >;
 export const origins = {
+  dev: { web: "https://dev.tapin.io", api: "https://api.dev.tapin.io" },
+  stg: { web: "https://stg.tapin.io", api: "https://api.staging.tapin.io" },
   prd: { web: "https://tapin.io", api: "https://api.tapin.io" },
 };
 export type Profile = keyof typeof origins;

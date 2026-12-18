@@ -13,7 +13,7 @@ const mcpServers = {
   tapin: {
     type: "stdio",
     command: "npx",
-    args: ["--yes", pkg.name + "@" + pkg.version, "serve", "--pat"],
+    args: ["--yes", `--package=${details.repository}/releases/download/v${pkg.version}/tapin.io-tapin-mcp-${pkg.version}.tgz`, "tapin-mcp", "serve", "--pat"],
   },
 };
 function emit(dir, file, data) {

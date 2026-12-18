@@ -6,7 +6,8 @@
       "command": "npx",
       "args": [
         "--yes",
-        "@tapin.io/tapin-mcp@0.1.1",
+        "--package=https://github.com/gigaverse-app/tapin-mcp/releases/download/v0.2.0/tapin.io-tapin-mcp-0.2.0.tgz",
+        "tapin-mcp",
         "serve",
         "--pat"
       ]

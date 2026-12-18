@@ -6,7 +6,7 @@ export class SetupError extends Error {}
 export function parseCode(value: string): Grant {
   const match = /^(read-only|full):([!-~]+)$/.exec(value.trim());
   if (!match)
-    throw new SetupError("Copy the complete connection code from TapIn.");
+    throw new SetupError("Invalid grant. Run login again.");
   return { access: match[1] as Grant["access"], apiKey: match[2]! };
 }
 export function resolveAccess(
