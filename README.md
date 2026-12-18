@@ -16,12 +16,12 @@ Open [dev setup](https://dev.tapin.io/mcp), choose Claude Code, Codex, Cursor or
 For manual setup, use [Node.js](https://nodejs.org/) 24.15+ in the 24.x line with npm on the same computer as your browser.
 
 ```sh
-npm install --global "@tapin.io/tapin-mcp@0.3.0"
+npm install --global "@tapin.io/tapin-mcp@0.3.1"
 tapin-mcp login --profile dev
 tapin-mcp check --profile dev
 ```
 
-To skip the global installation, replace `tapin-mcp` with `npx --yes "@tapin.io/tapin-mcp@0.3.0"` or `bunx --bun --package "@tapin.io/tapin-mcp@0.3.0" tapin-mcp`. You can also install the [compiled archive](https://github.com/gigaverse-app/tapin-mcp/releases/download/v0.3.0/tapin.io-tapin-mcp-0.3.0.tgz) with npm.
+To skip the global installation, replace `tapin-mcp` with `npx --yes "@tapin.io/tapin-mcp@0.3.1"` or `bunx --bun --package "@tapin.io/tapin-mcp@0.3.1" tapin-mcp`. You can also install the [compiled archive](https://github.com/gigaverse-app/tapin-mcp/releases/download/v0.3.1/tapin.io-tapin-mcp-0.3.1.tgz) with npm.
 
 Approve the login you started in your browser. Allow local network access if prompted. The browser encrypts the grant for this login on your computer. The connector verifies it and saves it in your OS credential store. Never paste credentials into a chat or command.
 
@@ -43,7 +43,7 @@ cd tapin-mcp
 npm ci --ignore-scripts
 npm test
 npm pack
-npm install --global --ignore-scripts ./tapin.io-tapin-mcp-0.3.0.tgz
+npm install --global --ignore-scripts ./tapin.io-tapin-mcp-0.3.1.tgz
 ```
 
 For a project-local installation, install the archive without `--global`. From the installed project run `npx --offline --yes "@tapin.io/tapin-mcp" --help` or `bunx --bun --no-install tapin-mcp --help`. You can also run `bun dist/cli.js` directly from the build.
