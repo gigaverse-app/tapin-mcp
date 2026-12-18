@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "tapin": {
+      "type": "stdio",
+      "command": "npx",
+      "args": [
+        "--yes",
+        "@tapin.io/tapin-mcp@0.1.1",
+        "serve",
+        "--pat"
+      ]
+    }
+  }
+}

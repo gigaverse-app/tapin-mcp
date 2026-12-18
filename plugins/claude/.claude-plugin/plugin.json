@@ -1,0 +1,12 @@
+{
+  "name": "tapin",
+  "version": "0.1.1",
+  "description": "Explore TapIn communities, read event recaps and manage events with owner permission.",
+  "author": {
+    "name": "TapIn",
+    "url": "https://tapin.io"
+  },
+  "homepage": "https://github.com/gigaverse-app/tapin-mcp#readme",
+  "repository": "https://github.com/gigaverse-app/tapin-mcp",
+  "license": "Apache-2.0"
+}

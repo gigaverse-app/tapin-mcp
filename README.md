@@ -54,6 +54,12 @@ PAT mode exposes read tools by default. Add `--access full` for writes when your
 
 Run `tapin-mcp check` and remove `--pat` from the configuration above. Restart your client and ask it to list your TapIn communities. Use `--access read-only` to narrow a full connection. To disconnect, stop running clients, run `tapin-mcp logout` and revoke the grant on the TapIn connection page. Local logout alone leaves the upstream credential active.
 
+## Local plugins
+
+After configuring `TAPIN_API_KEY_FILE` for your client process, use [the portable plugin](plugins/tapin) with a compatible Agent Plugins host or Antigravity. For Claude Code, launch `claude --plugin-dir ./plugins/claude` from this checkout. Both packages launch the pinned npm release over stdio with a read-only catalog. For full access, use the direct server configuration above and add `--access full`. The plugins do not contain credentials.
+
+The [official MCP Registry listing](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.gigaverse-app%2Ftapin-mcp/versions/latest) identifies the local server. Hosted ChatGPT and Claude connections require separate authorization and directory review.
+
 ## Development
 
 Each tool maps to one approved operation in [mcp-config.yaml](mcp-config.yaml). The generator reads [openapi.json](openapi.json) at build time. New routes stay private until explicitly selected. Run `npm run generate` after changing either input. Review the generated TypeScript and registry metadata, then run `npm test` and `bun test ./test`. Tests use synthetic credentials and fixtures. The installed package needs no Python process or schema download.

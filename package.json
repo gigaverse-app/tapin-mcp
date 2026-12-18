@@ -19,11 +19,11 @@
     "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
   },
   "scripts": {
-    "generate": "node scripts/generate.mjs",
+    "generate": "node scripts/generate.mjs && node scripts/plugins.mjs",
     "build": "npm run generate && tsc",
     "test": "npm run check:generated && tsc && node --test test/*.test.mjs",
     "prepack": "npm run build",
-    "check:generated": "node scripts/generate.mjs --check"
+    "check:generated": "node scripts/generate.mjs --check && node scripts/plugins.mjs --check"
   },
   "dependencies": {
     "@inquirer/password": "7.0.1",
