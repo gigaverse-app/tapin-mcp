@@ -41,7 +41,6 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
-      actions: write
       contents: write
     env:
       BRANCH: ${{ fromJSON(needs.release-please.outputs.pr).headBranchName }}
@@ -54,6 +53,8 @@ jobs:
           node-version: "24"
       - run: npm ci --ignore-scripts
       - run: npm run generate
+      # Pushes made with the workflow token do not start the PR checks, so test here.
+      - run: npm test
       - name: Commit the regenerated files
         run: |
           if [ -n "$(git status --porcelain)" ]; then
@@ -62,10 +63,6 @@ jobs:
             git commit -am "chore: regenerate versioned files"
             git push origin "HEAD:$BRANCH"
           fi
-      # Pushes made with the workflow token do not start the PR checks.
-      - run: gh workflow run check.yaml --ref "$BRANCH"
-        env:
-          GH_TOKEN: ${{ github.token }}
 
   build:
     needs: release-please
