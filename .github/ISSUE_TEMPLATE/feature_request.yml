@@ -1,0 +1,19 @@
+name: Feature request
+description: Suggest a new TapIn MCP tool, client integration, or usability improvement
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What would you like to do with TapIn + AI?
+      description: Describe the workflow or prompt you want to work.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Optional — mention any specific TapIn API route, CLI flag, or client integration.
+    validations:
+      required: false

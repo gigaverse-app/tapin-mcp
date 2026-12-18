@@ -15,7 +15,7 @@ tools:
     access: read
     destructive: false
     openWorld: false
-    description: Find past events by community handle. Use the returned IDs to get recaps, chat and recordings.
+    description: Find past events by community handle. Use the returned IDs to get recaps, chat, clips and recordings.
   get_event:
     method: GET
     path: /v1/communities/{community_handle}/events/{event_id}
@@ -23,6 +23,7 @@ tools:
     access: read
     destructive: false
     openWorld: false
+    description: Get metadata, timing, status and summary details for a past event.
   list_event_chapters:
     method: GET
     path: /v1/communities/{community_handle}/events/{event_id}/chapters
@@ -30,6 +31,7 @@ tools:
     access: read
     destructive: false
     openWorld: false
+    description: List timestamped topic chapters generated for a past event.
   list_event_chat:
     method: GET
     path: /v1/communities/{community_handle}/events/{event_id}/chat
@@ -37,6 +39,7 @@ tools:
     access: read
     destructive: false
     openWorld: false
+    description: Read audience chat messages posted during a past event.
   list_event_clips:
     method: GET
     path: /v1/communities/{community_handle}/events/{event_id}/clips
@@ -44,6 +47,7 @@ tools:
     access: read
     destructive: false
     openWorld: false
+    description: List highlight video clips from a past event, including direct media URLs.
   list_event_participants:
     method: GET
     path: /v1/communities/{community_handle}/events/{event_id}/participants
@@ -51,6 +55,7 @@ tools:
     access: read
     destructive: false
     openWorld: false
+    description: List viewers and speakers who participated in a past event.
   get_event_recap:
     method: GET
     path: /v1/communities/{community_handle}/events/{event_id}/recap
@@ -58,6 +63,7 @@ tools:
     access: read
     destructive: false
     openWorld: false
+    description: Get the AI-generated recap, key moments and takeaways for a past event.
   list_event_recordings:
     method: GET
     path: /v1/communities/{community_handle}/events/{event_id}/recordings
@@ -65,6 +71,7 @@ tools:
     access: read
     destructive: false
     openWorld: false
+    description: List full video recordings available for a past event.
   list_event_soundbites:
     method: GET
     path: /v1/communities/{community_handle}/events/{event_id}/soundbites
@@ -72,6 +79,7 @@ tools:
     access: read
     destructive: false
     openWorld: false
+    description: List notable audio/video soundbites extracted from a past event.
   get_event_transcript:
     method: GET
     path: /v1/communities/{community_handle}/events/{event_id}/transcript
@@ -87,6 +95,7 @@ tools:
     access: read
     destructive: false
     openWorld: false
+    description: List available thumbnails for a past event and see which one is currently selected.
   list_members:
     method: GET
     path: /v1/communities/{community_handle}/members
@@ -94,6 +103,7 @@ tools:
     access: read
     destructive: false
     openWorld: false
+    description: List members belonging to a community.
   list_scheduled_events:
     method: GET
     path: /v1/communities/{community_handle}/scheduled-events
@@ -101,6 +111,7 @@ tools:
     access: read
     destructive: false
     openWorld: false
+    description: List upcoming and past scheduled events for a community.
   get_scheduled_event:
     method: GET
     path: /v1/communities/{community_handle}/scheduled-events/{event_id}
@@ -108,6 +119,7 @@ tools:
     access: read
     destructive: false
     openWorld: false
+    description: Get details, schedule, tickets and invitees for a scheduled event.
   list_scheduled_event_registrations:
     method: GET
     path: /v1/communities/{community_handle}/scheduled-events/{event_id}/registrations
@@ -115,6 +127,7 @@ tools:
     access: read
     destructive: false
     openWorld: false
+    description: List attendee registrations (RSVPs) for a scheduled event.
   list_scheduled_event_ticket_holders:
     method: GET
     path: /v1/communities/{community_handle}/scheduled-events/{event_id}/ticket-holders
@@ -122,6 +135,7 @@ tools:
     access: read
     destructive: false
     openWorld: false
+    description: List ticket holders for a scheduled event.
   create_short_link:
     method: POST
     path: /v1/short-links
@@ -129,6 +143,7 @@ tools:
     access: full
     destructive: false
     openWorld: false
+    description: Create a shareable TapIn short link for a community profile or event.
   create_scheduled_event:
     method: POST
     path: /v1/communities/{community_handle}/scheduled-events
@@ -144,6 +159,7 @@ tools:
     access: full
     destructive: true
     openWorld: false
+    description: Upload a JPEG or PNG image and set it as the cover picture for a scheduled event.
   upload_event_thumbnail:
     method: POST
     path: /v1/communities/{community_handle}/events/{event_id}/thumbnails
@@ -151,7 +167,7 @@ tools:
     access: full
     destructive: true
     openWorld: false
-    description: Upload a new image and make it the main thumbnail for the event.
+    description: Upload a new JPEG or PNG image and make it the main thumbnail for the event.
   replace_scheduled_event:
     method: PUT
     path: /v1/communities/{community_handle}/scheduled-events/{event_id}
@@ -167,6 +183,7 @@ tools:
     access: full
     destructive: true
     openWorld: false
+    description: Select an existing event thumbnail as the main thumbnail for the event.
   update_scheduled_event:
     method: PATCH
     path: /v1/communities/{community_handle}/scheduled-events/{event_id}
@@ -182,6 +199,7 @@ tools:
     access: full
     destructive: true
     openWorld: false
+    description: Update the title, description or other editable fields on a past event.
   delete_event:
     method: DELETE
     path: /v1/communities/{community_handle}/events/{event_id}
@@ -204,6 +222,7 @@ tools:
     access: full
     destructive: true
     openWorld: false
+    description: Remove the custom cover picture from a scheduled event and restore the default.
   clear_event_thumbnail_choice:
     method: DELETE
     path: /v1/communities/{community_handle}/events/{event_id}/thumbnails/main
@@ -211,6 +230,7 @@ tools:
     access: full
     destructive: true
     openWorld: false
+    description: Clear the manually selected main thumbnail on a past event.
   delete_event_thumbnail:
     method: DELETE
     path: /v1/communities/{community_handle}/events/{event_id}/thumbnails/{thumbnail_id}
@@ -218,3 +238,4 @@ tools:
     access: full
     destructive: true
     openWorld: false
+    description: Permanently delete a specific thumbnail from a past event.

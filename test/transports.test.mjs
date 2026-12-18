@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import {
   Client,
   StreamableHTTPClientTransport,
@@ -7,6 +9,22 @@ import {
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { generateKeyPair, SignJWT } from "jose";
 import { createHandler } from "../dist/http.js";
+
+test("CLI --help and --version print clear usage and package version", () => {
+  const { version } = JSON.parse(readFileSync("package.json", "utf8"));
+  const help = spawnSync(process.execPath, ["dist/cli.js", "--help"], {
+    encoding: "utf8",
+  });
+  assert.equal(help.status, 0);
+  assert.match(help.stdout, /Commands:/);
+  assert.match(help.stdout, /login/);
+  assert.match(help.stdout, /--access/);
+  const ver = spawnSync(process.execPath, ["dist/cli.js", "--version"], {
+    encoding: "utf8",
+  });
+  assert.equal(ver.status, 0);
+  assert.equal(ver.stdout.trim(), "tapin-mcp " + version);
+});
 
 test("stdio launches with the current runtime and no keyring or network", async (t) => {
   for (const [flags, count] of [

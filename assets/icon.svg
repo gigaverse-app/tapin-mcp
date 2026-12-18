@@ -1,0 +1,62 @@
+<svg width="512" height="512" viewBox="0 0 512 512" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="TapIn MCP icon">
+  <defs>
+    <linearGradient id="tile-bg" x1="64" y1="32" x2="448" y2="480" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#221C19"/>
+      <stop offset="55%" stop-color="#14110F"/>
+      <stop offset="100%" stop-color="#0B0908"/>
+    </linearGradient>
+    <radialGradient id="ambient-glow" cx="50%" cy="48%" r="52%">
+      <stop offset="0%" stop-color="#EB5729" stop-opacity="0.32"/>
+      <stop offset="55%" stop-color="#EB5729" stop-opacity="0.09"/>
+      <stop offset="100%" stop-color="#EB5729" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="tile-border" x1="256" y1="16" x2="256" y2="496" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.18"/>
+      <stop offset="45%" stop-color="#EB5729" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.05"/>
+    </linearGradient>
+    <linearGradient id="mark-fill" x1="160" y1="112" x2="368" y2="400" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF784B"/>
+      <stop offset="48%" stop-color="#EB5729"/>
+      <stop offset="100%" stop-color="#D64317"/>
+    </linearGradient>
+    <linearGradient id="trace-left" x1="82" y1="221.7" x2="152" y2="221.7" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF784B" stop-opacity="0.4"/>
+      <stop offset="100%" stop-color="#FF784B" stop-opacity="0.95"/>
+    </linearGradient>
+    <linearGradient id="trace-top-right" x1="360" y1="161.6" x2="428" y2="161.6" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF784B" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#FF784B" stop-opacity="0.4"/>
+    </linearGradient>
+    <linearGradient id="trace-bottom-right" x1="360" y1="356.2" x2="428" y2="356.2" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#EB5729" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#EB5729" stop-opacity="0.4"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Squircle tile -->
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#tile-bg)"/>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#ambient-glow)"/>
+  <rect x="18" y="18" width="476" height="476" rx="110" stroke="url(#tile-border)" stroke-width="4"/>
+
+  <!-- Subtle architectural protocol ring -->
+  <circle cx="256" cy="256" r="184" stroke="#FFFFFF" stroke-opacity="0.045" stroke-width="2" stroke-dasharray="6 10"/>
+
+  <!-- MCP connector traces & nodes aligned to exact geometric midpoints of the TapIn mark -->
+  <path d="M88 221.7H154" stroke="url(#trace-left)" stroke-width="6" stroke-linecap="round"/>
+  <circle cx="78" cy="221.7" r="12" fill="#14110F" stroke="#FF784B" stroke-width="5"/>
+  <circle cx="78" cy="221.7" r="4" fill="#FF784B"/>
+
+  <path d="M358 161.6H424" stroke="url(#trace-top-right)" stroke-width="6" stroke-linecap="round"/>
+  <circle cx="434" cy="161.6" r="12" fill="#14110F" stroke="#FF784B" stroke-width="5"/>
+  <circle cx="434" cy="161.6" r="4" fill="#FF784B"/>
+
+  <path d="M358 356.2H424" stroke="url(#trace-bottom-right)" stroke-width="6" stroke-linecap="round"/>
+  <circle cx="434" cy="356.2" r="12" fill="#14110F" stroke="#EB5729" stroke-width="5"/>
+  <circle cx="434" cy="356.2" r="4" fill="#EB5729"/>
+
+  <!-- Official TapIn logomark (centered at 256, 256, scaled 5.3x from 64x64) -->
+  <g transform="translate(86.4 86.4) scale(5.3)">
+    <path d="M39.3725 23.1105V26.6046C39.3725 35.4348 43.4908 39.2187 46.0935 41.0873C47.3719 41.8394 48.8751 42.8283 50.499 43.3416C50.8313 43.4467 51.1304 43.6291 51.3741 43.8723C51.7618 44.2594 52 44.7956 52 45.3816V54.3156C52 55.4932 51.0474 56.4054 49.8676 56.4054C47.5082 56.4054 45.2761 55.1118 43.2157 54.0171C43.1548 53.984 43.0994 53.9452 43.0385 53.912C42.9831 53.8789 42.9222 53.8457 42.8612 53.807C42.8058 53.7738 42.7449 53.7407 42.6896 53.702C42.6286 53.6688 42.5732 53.6301 42.5123 53.5969C42.4569 53.5582 42.4016 53.5251 42.3406 53.4864C42.2852 53.4532 42.2243 53.4145 42.1689 53.3758C42.1135 53.3426 42.0581 53.3039 42.0027 53.2707C36.7854 49.8376 32.6757 44.6961 29.779 38.8083C28.638 36.4863 28.0509 34.38 26.2177 33.1748C25.0988 32.4395 23.5425 32.2017 21.964 32.1243C21.94 32.1243 21.9161 32.1235 21.8922 32.1225C21.8183 32.1193 21.7443 32.1243 21.6704 32.1243H14.1379C12.9582 32.1243 12 31.1679 12 29.9959V21.0564C12 19.8843 12.9582 18.9279 14.1379 18.9279H23.0884C23.1603 18.9279 23.2379 18.9335 23.3099 18.939H36.5195C38.044 18.939 38.735 18.284 38.735 16.7276L38.751 11.0167C38.751 10.8453 38.7516 10.652 38.7516 10.4362V9.72853C38.7516 8.55097 39.7319 7.59454 40.9116 7.59454H49.8621C51.0418 7.59454 52 8.55097 52 9.72853V18.6626C52 19.8401 51.0418 20.791 49.8621 20.791H42.6342C40.2341 20.791 39.3725 21.9882 39.3725 23.1105Z" fill="url(#mark-fill)"/>
+  </g>
+</svg>

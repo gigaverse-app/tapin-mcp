@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/gigaverse-app/tapin-mcp/security/advisories/new
+    about: Privately report security issues or credential concerns (never post keys or vulnerabilities publicly).
+  - name: TapIn MCP Setup
+    url: https://dev.tapin.io/mcp
+    about: Guided setup for Claude Code, Codex, Cursor, and other MCP clients.

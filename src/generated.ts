@@ -108,7 +108,7 @@ export const bindings: Binding[] = [
     "tool": {
       "name": "list_events",
       "title": "List events",
-      "description": "Find past events by community handle. Use the returned IDs to get recaps, chat and recordings. Pass nextCursor as cursor to fetch another page.",
+      "description": "Find past events by community handle. Use the returned IDs to get recaps, chat, clips and recordings. Pass nextCursor as cursor to fetch another page.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -305,7 +305,7 @@ export const bindings: Binding[] = [
     "tool": {
       "name": "get_event",
       "title": "Get event",
-      "description": "Get event.",
+      "description": "Get metadata, timing, status and summary details for a past event.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -466,7 +466,7 @@ export const bindings: Binding[] = [
     "tool": {
       "name": "list_event_chapters",
       "title": "List event chapters",
-      "description": "List event chapters.",
+      "description": "List timestamped topic chapters generated for a past event.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -668,7 +668,7 @@ export const bindings: Binding[] = [
     "tool": {
       "name": "list_event_chat",
       "title": "List event chat",
-      "description": "List event chat. Pass nextCursor as cursor to fetch another page.",
+      "description": "Read audience chat messages posted during a past event. Pass nextCursor as cursor to fetch another page.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -803,7 +803,7 @@ export const bindings: Binding[] = [
     "tool": {
       "name": "list_event_clips",
       "title": "List event clips",
-      "description": "List event clips. Pass nextCursor as cursor to fetch another page.",
+      "description": "List highlight video clips from a past event, including direct media URLs. Pass nextCursor as cursor to fetch another page.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1157,7 +1157,7 @@ export const bindings: Binding[] = [
     "tool": {
       "name": "list_event_participants",
       "title": "List event participants",
-      "description": "List event participants. Pass nextCursor as cursor to fetch another page.",
+      "description": "List viewers and speakers who participated in a past event. Pass nextCursor as cursor to fetch another page.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1383,7 +1383,7 @@ export const bindings: Binding[] = [
     "tool": {
       "name": "get_event_recap",
       "title": "Get event recap",
-      "description": "Get event recap.",
+      "description": "Get the AI-generated recap, key moments and takeaways for a past event.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1545,7 +1545,7 @@ export const bindings: Binding[] = [
     "tool": {
       "name": "list_event_recordings",
       "title": "List event recordings",
-      "description": "List event recordings.",
+      "description": "List full video recordings available for a past event.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1629,7 +1629,7 @@ export const bindings: Binding[] = [
     "tool": {
       "name": "list_event_soundbites",
       "title": "List event soundbites",
-      "description": "List event soundbites. Pass nextCursor as cursor to fetch another page.",
+      "description": "List notable audio/video soundbites extracted from a past event. Pass nextCursor as cursor to fetch another page.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1823,7 +1823,7 @@ export const bindings: Binding[] = [
     "tool": {
       "name": "list_event_thumbnails",
       "title": "List event thumbnails",
-      "description": "List event thumbnails.",
+      "description": "List available thumbnails for a past event and see which one is currently selected.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1931,7 +1931,7 @@ export const bindings: Binding[] = [
     "tool": {
       "name": "list_members",
       "title": "List members",
-      "description": "List members. Pass nextCursor as cursor to fetch another page.",
+      "description": "List members belonging to a community. Pass nextCursor as cursor to fetch another page.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -2103,7 +2103,7 @@ export const bindings: Binding[] = [
     "tool": {
       "name": "list_scheduled_events",
       "title": "List scheduled events",
-      "description": "List scheduled events. Pass nextCursor as cursor to fetch another page.",
+      "description": "List upcoming and past scheduled events for a community. Pass nextCursor as cursor to fetch another page.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -2462,7 +2462,7 @@ export const bindings: Binding[] = [
     "tool": {
       "name": "get_scheduled_event",
       "title": "Get scheduled event",
-      "description": "Get scheduled event.",
+      "description": "Get details, schedule, tickets and invitees for a scheduled event.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -2739,7 +2739,7 @@ export const bindings: Binding[] = [
     "tool": {
       "name": "list_scheduled_event_registrations",
       "title": "List scheduled event registrations",
-      "description": "List scheduled event registrations. Pass nextCursor as cursor to fetch another page.",
+      "description": "List attendee registrations (RSVPs) for a scheduled event. Pass nextCursor as cursor to fetch another page.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -2911,7 +2911,7 @@ export const bindings: Binding[] = [
     "tool": {
       "name": "list_scheduled_event_ticket_holders",
       "title": "List scheduled event ticket holders",
-      "description": "List scheduled event ticket holders. Pass nextCursor as cursor to fetch another page.",
+      "description": "List ticket holders for a scheduled event. Pass nextCursor as cursor to fetch another page.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -3114,7 +3114,7 @@ export const bindings: Binding[] = [
     "tool": {
       "name": "create_short_link",
       "title": "Create short link",
-      "description": "Create short link. Confirm the target and changes with the user before calling.",
+      "description": "Create a shareable TapIn short link for a community profile or event. Confirm the target and changes with the user before calling.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -4124,7 +4124,7 @@ export const bindings: Binding[] = [
     "tool": {
       "name": "set_scheduled_event_cover",
       "title": "Set scheduled event cover",
-      "description": "Set scheduled event cover. Confirm the target and changes with the user before calling.",
+      "description": "Upload a JPEG or PNG image and set it as the cover picture for a scheduled event. Confirm the target and changes with the user before calling.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -4194,7 +4194,7 @@ export const bindings: Binding[] = [
     "tool": {
       "name": "upload_event_thumbnail",
       "title": "Upload event thumbnail",
-      "description": "Upload a new image and make it the main thumbnail for the event. Confirm the target and changes with the user before calling.",
+      "description": "Upload a new JPEG or PNG image and make it the main thumbnail for the event. Confirm the target and changes with the user before calling.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -4780,7 +4780,7 @@ export const bindings: Binding[] = [
     "tool": {
       "name": "choose_event_thumbnail",
       "title": "Choose event thumbnail",
-      "description": "Choose event thumbnail. Confirm the target and changes with the user before calling.",
+      "description": "Select an existing event thumbnail as the main thumbnail for the event. Confirm the target and changes with the user before calling.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -5359,7 +5359,7 @@ export const bindings: Binding[] = [
     "tool": {
       "name": "update_event",
       "title": "Update event",
-      "description": "Update event. Confirm the target and changes with the user before calling.",
+      "description": "Update the title, description or other editable fields on a past event. Confirm the target and changes with the user before calling.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -5642,7 +5642,7 @@ export const bindings: Binding[] = [
     "tool": {
       "name": "reset_scheduled_event_cover",
       "title": "Reset scheduled event cover",
-      "description": "Reset scheduled event cover. Confirm the target and changes with the user before calling.",
+      "description": "Remove the custom cover picture from a scheduled event and restore the default. Confirm the target and changes with the user before calling.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -5919,7 +5919,7 @@ export const bindings: Binding[] = [
     "tool": {
       "name": "clear_event_thumbnail_choice",
       "title": "Clear event thumbnail choice",
-      "description": "Clear event thumbnail choice. Confirm the target and changes with the user before calling.",
+      "description": "Clear the manually selected main thumbnail on a past event. Confirm the target and changes with the user before calling.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -6027,7 +6027,7 @@ export const bindings: Binding[] = [
     "tool": {
       "name": "delete_event_thumbnail",
       "title": "Delete event thumbnail",
-      "description": "Delete event thumbnail. Confirm the target and changes with the user before calling.",
+      "description": "Permanently delete a specific thumbnail from a past event. Confirm the target and changes with the user before calling.",
       "inputSchema": {
         "type": "object",
         "properties": {
