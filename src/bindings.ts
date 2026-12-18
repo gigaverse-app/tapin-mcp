@@ -1,4 +1,5 @@
 import type { Tool, CallToolResult } from "@modelcontextprotocol/server";
+import { randomUUID } from "node:crypto";
 import { createRequire } from "node:module";
 import type { ValidateFunction } from "ajv";
 import { maxPictureBytes } from "./pictures.js";
@@ -91,13 +92,12 @@ export async function invoke(
     delete fields[name];
   }
   for (const name of params.header) {
-    const value = fields[name];
-    if (value != null) {
-      const trimmed = String(value).trim();
-      if (!/^[ -~]+$/.test(String(value)) || !trimmed || trimmed.length > 255)
-        return failure("Invalid idempotency key.");
-      headers.set(name, trimmed);
-    }
+    // The API rejects the request without a key, although its schema says optional.
+    const value = String(fields[name] ?? randomUUID());
+    const trimmed = value.trim();
+    if (!/^[ -~]+$/.test(value) || !trimmed || trimmed.length > 255)
+      return failure("Invalid idempotency key.");
+    headers.set(name, trimmed);
     delete fields[name];
   }
   let body: BodyInit | undefined;

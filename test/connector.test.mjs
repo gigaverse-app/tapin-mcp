@@ -136,6 +136,18 @@ test("JSON preserves explicit null, omits absent PATCH fields and separates requ
   );
   assert.equal(calls.length, 3);
 });
+test("scheduling sends a fresh idempotency key when the caller gives none", async (t) => {
+  const { call, calls } = await connect(t);
+  const args = { ...schedule, community_handle: "team" };
+  await call("create_scheduled_event", args);
+  await call("create_scheduled_event", { ...args, "Idempotency-Key": null });
+  const keys = calls.map((x) => x.headers.get("idempotency-key"));
+  assert.match(keys[0] ?? "", /^[0-9a-f-]{36}$/);
+  assert.match(keys[1] ?? "", /^[0-9a-f-]{36}$/);
+  assert.notEqual(keys[0], keys[1]);
+  await call("update_event", { ...event, title: "New" });
+  assert.equal(calls[2].headers.has("idempotency-key"), false);
+});
 test("multipart uploads only accept inline image data", async (t) => {
   const { call, calls } = await connect(t);
   for (const [name, picture, type] of [
