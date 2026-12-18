@@ -1,5 +1,6 @@
 name: Publish registry metadata
 on:
+  workflow_call:
   workflow_dispatch:
 
 permissions:
@@ -10,7 +11,7 @@ jobs:
   register:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -20,7 +21,8 @@ jobs:
           name="$(jq -r .name package.json)"
           version="$(jq -r .version package.json)"
           mcp_name="$(jq -r .name server.json)"
-          curl -fsS "https://registry.npmjs.org/$name/$version" | jq -e \
+          # A new version takes a few minutes to appear on npm.
+          curl -fsS --retry 40 --retry-delay 15 --retry-all-errors "https://registry.npmjs.org/$name/$version" | jq -e \
             --arg name "$name" --arg version "$version" --arg mcp "$mcp_name" \
             '.name == $name and .version == $version and .mcpName == $mcp'
       - name: Verify publisher and register this repository

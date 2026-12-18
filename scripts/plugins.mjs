@@ -40,3 +40,10 @@ const { command, args } = mcpServers.tapin;
 emit("tapin", "mcp_config.json", { mcpServers: { tapin: { command, args } } });
 emit("claude/.claude-plugin", "plugin.json", details);
 emit("claude", ".mcp.json", { mcpServers });
+const readme = readFileSync("README.md", "utf8");
+const pinned = readme
+  .replace(/(@tapin\.io\/tapin-mcp@|tapin-mcp-)\d+\.\d+\.\d+/g, "$1" + pkg.version)
+  .replace(/(releases\/download\/v)\d+\.\d+\.\d+/g, "$1" + pkg.version);
+if (process.argv.includes("--check")) {
+  if (readme !== pinned) throw Error("Stale README.md");
+} else writeFileSync("README.md", pinned);
