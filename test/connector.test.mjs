@@ -1,5 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { mkdtemp, rm, truncate, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, relative } from "node:path";
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { createServer } from "../dist/index.js";
 import { parseCode, resolveAccess, readPat } from "../dist/credentials.js";
@@ -15,12 +18,14 @@ async function connect(
   t,
   access = "full",
   respond = () => Response.json({ items: [] }),
+  options = {},
 ) {
   const calls = [];
   const [local, remote] = InMemoryTransport.createLinkedPair();
   const server = createServer(
     { access, apiKey: "fake-key" },
     {
+      ...options,
       fetch: async (url, init) => {
         calls.push(new Request(url, init));
         assert.equal(init.redirect, "error");
@@ -156,6 +161,85 @@ test("multipart uploads only accept inline image data", async (t) => {
       true,
     );
   assert.equal(calls.length, 2);
+});
+const uploads = ["upload_event_thumbnail", "set_scheduled_event_cover"];
+test("a local connector uploads the image file at a path", async (t) => {
+  const respond = (request) =>
+    Response.json(
+      request.url.endsWith("/thumbnails")
+        ? { thumbnails: [], thumbnailUrl: "https://example.org/new.jpg" }
+        : { id: 1, file: "https://example.org/new.png" },
+    );
+  const { client, call, calls } = await connect(t, "full", respond, {
+    localFiles: true,
+  });
+  const dir = await mkdtemp(join(tmpdir(), "tapin images "));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const { tools } = await client.listTools();
+  for (const [name, hex, type] of [
+    [uploads[0], "ffd8ff00", "image/jpeg"],
+    [uploads[1], "89504e470d0a1a0a00", "image/png"],
+  ]) {
+    const { properties, required } = tools.find(
+      (tool) => tool.name === name,
+    ).inputSchema;
+    assert.ok(required.includes("picture_path"));
+    assert.ok(!("picture" in properties) && !required.includes("picture"));
+    // The content decides the type, whatever the file is called.
+    const picture_path = join(dir, name + ".image");
+    await writeFile(picture_path, Buffer.from(hex, "hex"));
+    assert.ok(!(await call(name, { ...event, picture_path })).isError);
+    const file = (await calls.at(-1).formData()).get("picture");
+    assert.equal(file.type, type);
+    assert.equal(Buffer.from(await file.arrayBuffer()).toString("hex"), hex);
+  }
+  assert.equal(calls.length, 2);
+});
+test("a local connector never sends a file that is not a small image", async (t) => {
+  const { call, calls } = await connect(t, "full", undefined, {
+    localFiles: true,
+  });
+  const dir = await mkdtemp(join(tmpdir(), "tapin-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const image = join(dir, "image.png"),
+    secret = join(dir, "secret.png"),
+    huge = join(dir, "huge.png");
+  await writeFile(image, Buffer.from("89504e470d0a1a0a", "hex"));
+  await writeFile(secret, "private-key");
+  await writeFile(huge, Buffer.from("89504e470d0a1a0a", "hex"));
+  await truncate(huge, 10 * 1024 * 1024 + 1);
+  for (const picture_path of [
+    secret,
+    huge,
+    dir,
+    join(dir, "missing.png"),
+    relative(process.cwd(), image),
+    "\\\\127.0.0.1\\share\\image.png",
+    "//127.0.0.1/share/image.png",
+    "https://example.org/image.png",
+    "",
+    7,
+    undefined,
+  ]) {
+    const result = await call(uploads[0], { ...event, picture_path });
+    assert.equal(result.isError, true, String(picture_path));
+    assert.match(result.content[0].text, /JPEG or PNG/);
+    assert.doesNotMatch(JSON.stringify(result), /private-key/);
+  }
+  assert.equal(calls.length, 0);
+});
+test("a hosted connector never reads a file path", async (t) => {
+  const { client, call, calls } = await connect(t);
+  const { tools } = await client.listTools();
+  for (const name of uploads) {
+    const { properties } = tools.find((tool) => tool.name === name).inputSchema;
+    assert.ok("picture" in properties && !("picture_path" in properties));
+    assert.equal(
+      (await call(name, { ...event, picture_path: process.execPath })).isError,
+      true,
+    );
+  }
+  assert.equal(calls.length, 0);
 });
 test("handles VTT, empty deletes and redacted rate limits without replaying", async (t) => {
   const responses = [

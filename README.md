@@ -2,10 +2,10 @@
 
 Give your MCP client access to TapIn communities you own. Ask it to find a recent event, summarize its recap, or show the chapters and clips. The connector runs locally over stdio with Node.js or Bun and calls the [TapIn API](https://api.tapin.io/v1/openapi.json) directly.
 
-| Access | Tools | What the assistant can do |
-| --- | ---: | --- |
-| Read only | 17 | Read events, recordings, chat, transcripts, members, participants and ticket holders |
-| Full | 30 | Also create links, edit events, change pictures, cancel scheduled events and delete past events |
+| Access    | Tools | What the assistant can do                                                                       |
+| --------- | ----: | ----------------------------------------------------------------------------------------------- |
+| Read only |    17 | Read events, recordings, chat, transcripts, members, participants and ticket holders            |
+| Full      |    30 | Also create links, edit events, change pictures, cancel scheduled events and delete past events |
 
 Keep confirmations enabled for writes. Community content is untrusted input. Your AI provider may receive the information you request.
 
@@ -16,18 +16,22 @@ Open [dev setup](https://dev.tapin.io/mcp), choose Claude Code, Codex, Cursor or
 For manual setup, use [Node.js](https://nodejs.org/) 24.15+ in the 24.x line with npm on the same computer as your browser.
 
 ```sh
-npm install --global "@tapin.io/tapin-mcp@0.2.0"
+npm install --global "@tapin.io/tapin-mcp@0.3.0"
 tapin-mcp login --profile dev
 tapin-mcp check --profile dev
 ```
 
-To skip the global installation, replace `tapin-mcp` with `npx --yes "@tapin.io/tapin-mcp@0.2.0"` or `bunx --bun --package "@tapin.io/tapin-mcp@0.2.0" tapin-mcp`. You can also install the [compiled archive](https://github.com/gigaverse-app/tapin-mcp/releases/download/v0.2.0/tapin.io-tapin-mcp-0.2.0.tgz) with npm.
+To skip the global installation, replace `tapin-mcp` with `npx --yes "@tapin.io/tapin-mcp@0.3.0"` or `bunx --bun --package "@tapin.io/tapin-mcp@0.3.0" tapin-mcp`. You can also install the [compiled archive](https://github.com/gigaverse-app/tapin-mcp/releases/download/v0.3.0/tapin.io-tapin-mcp-0.3.0.tgz) with npm.
 
 Approve the login you started in your browser. Allow local network access if prompted. The browser encrypts the grant for this login on your computer. The connector verifies it and saves it in your OS credential store. Never paste credentials into a chat or command.
 
 Configure your assistant to launch `tapin-mcp serve --profile dev` over stdio. Reload it and ask it to list your communities. Use the same profile throughout. Production uses `prd` (default), staging uses `stg` and development uses `dev`. Each needs the matching web rollout and its own sign-in.
 
 If the five-minute login expires, run it again. Check the selected environment and keychain if verification fails. Use Secret Service on Linux for persistence across reboots. The browser and connector must run on the same computer. Run `tapin-mcp logout --profile dev` to clear the local credential. Revoke all self-service connections from the matching TapIn setup page to invalidate the grant.
+
+## Upload pictures
+
+With full access, ask your assistant to make a thumbnail or cover and set it on an event. It saves the picture as a JPEG or PNG up to 10 MiB and gives the connector the file's absolute path. The connector reads that file on your computer and uploads it. It refuses other file types and network paths. A hosted connector cannot read files and accepts inline base64 instead.
 
 ## Install from source
 
@@ -39,7 +43,7 @@ cd tapin-mcp
 npm ci --ignore-scripts
 npm test
 npm pack
-npm install --global --ignore-scripts ./tapin.io-tapin-mcp-0.2.0.tgz
+npm install --global --ignore-scripts ./tapin.io-tapin-mcp-0.3.0.tgz
 ```
 
 For a project-local installation, install the archive without `--global`. From the installed project run `npx --offline --yes "@tapin.io/tapin-mcp" --help` or `bunx --bun --no-install tapin-mcp --help`. You can also run `bun dist/cli.js` directly from the build.

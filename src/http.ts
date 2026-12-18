@@ -3,7 +3,7 @@ import { jwtVerify, createRemoteJWKSet, type JWTVerifyGetKey } from "jose";
 import { createServer, type Grant, type Options } from "./index.js";
 
 export type Connection = { subject: string; clientId: string; grantId: string };
-export type HostedConfig = Options & {
+export type HostedConfig = Omit<Options, "localFiles"> & {
   resource: string;
   issuer: string;
   jwks: URL | JWTVerifyGetKey;
@@ -111,7 +111,11 @@ export function createHandler(config: HostedConfig) {
         ? "full"
         : "read-only";
     const handler = createMcpHandler(
-      () => createServer({ access, apiKey: grant.apiKey }, config),
+      () =>
+        createServer(
+          { access, apiKey: grant.apiKey },
+          { ...config, localFiles: false },
+        ),
       {
         legacy: "stateless",
         responseMode: "auto",
