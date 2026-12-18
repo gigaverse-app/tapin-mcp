@@ -9,6 +9,15 @@ Give your MCP client access to TapIn communities you own. Ask it to find a recen
 
 Keep confirmations enabled for writes. Community content is untrusted input. Your AI provider may receive the information you request.
 
+## Install with npm or Bun
+
+```sh
+npm install --global @tapin.io/tapin-mcp
+tapin-mcp --help
+```
+
+To launch without a global installation, run `npx --yes @tapin.io/tapin-mcp@0.1.1 --help` or `bunx --bun --package @tapin.io/tapin-mcp@0.1.1 tapin-mcp --help`. Replace `--help` with the command you need.
+
 ## Install from source
 
 Use Node.js 24.15 or newer in the 24.x line with npm for the build. The compiled CLI also runs on Bun.
@@ -19,10 +28,10 @@ cd tapin-mcp
 npm ci --ignore-scripts
 npm test
 npm pack
-npm install --global --ignore-scripts ./tapin-tapin-mcp-0.1.0.tgz
+npm install --global --ignore-scripts ./tapin.io-tapin-mcp-0.1.1.tgz
 ```
 
-For a project-local installation, install the archive without `--global`. From the installed project run `npx --offline --yes @tapin/tapin-mcp --help` or `bunx --bun --no-install tapin-mcp --help`. You can also run `bun dist/cli.js` directly from the build.
+For a project-local installation, install the archive without `--global`. From the installed project run `npx --offline --yes @tapin.io/tapin-mcp --help` or `bunx --bun --no-install tapin-mcp --help`. You can also run `bun dist/cli.js` directly from the build.
 
 ## Connect
 
@@ -49,6 +58,6 @@ Run `tapin-mcp check` and remove `--pat` from the configuration above. Restart y
 
 Each tool maps to one approved operation in [mcp-config.yaml](mcp-config.yaml). The generator reads [openapi.json](openapi.json) at build time. New routes stay private until explicitly selected. Run `npm run generate` after changing either input. Review the generated TypeScript and registry metadata, then run `npm test` and `bun test ./test`. Tests use synthetic credentials and fixtures. The installed package needs no Python process or schema download.
 
-For embedding, the package exports `createServer` for MCP transports and `createHandler` from `@tapin/tapin-mcp/http` for Streamable HTTP. Hosting requires a trusted OAuth issuer and a live per-user grant lookup. Never pass a client bearer token through to the Developer API or use one shared API key.
+For embedding, the package exports `createServer` for MCP transports and `createHandler` from `@tapin.io/tapin-mcp/http` for Streamable HTTP. Hosting requires a trusted OAuth issuer and a live per-user grant lookup. Never pass a client bearer token through to the Developer API or use one shared API key.
 
 [Security reporting](SECURITY.md) · [Apache License 2.0](LICENSE)

@@ -33,5 +33,5 @@ jobs:
           cd "$destination"
           echo '{}' > package.json
           npm install --ignore-scripts "./$archive"
-          npx --offline --yes @tapin/tapin-mcp --help
+          npx --offline --yes @tapin.io/tapin-mcp --help
           bunx --bun --no-install tapin-mcp --help
