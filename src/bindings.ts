@@ -1,6 +1,8 @@
 import type { Tool, CallToolResult } from "@modelcontextprotocol/server";
+import { randomUUID } from "node:crypto";
 import { createRequire } from "node:module";
 import type { ValidateFunction } from "ajv";
+import { maxPictureBytes } from "./pictures.js";
 
 const validators = createRequire(import.meta.url)("./validators.cjs") as Record<
   string,
@@ -13,7 +15,12 @@ export const origins = {
 };
 export type Profile = keyof typeof origins;
 export type Grant = { access: "read-only" | "full"; apiKey: string };
-export type Options = { profile?: Profile; fetch?: typeof globalThis.fetch };
+export type Options = {
+  profile?: Profile;
+  fetch?: typeof globalThis.fetch;
+  // Let upload tools read image files from this computer. Never enable it for remote callers.
+  localFiles?: boolean;
+};
 export type Binding = {
   tool: Tool;
   method: string;
@@ -28,7 +35,7 @@ export function failure(text: string): CallToolResult {
 function imageForm(picture: unknown) {
   if (typeof picture !== "string") return;
   const data = Buffer.from(picture, "base64");
-  if (data.byteLength > 10 * 1024 * 1024 || data.toString("base64") !== picture)
+  if (data.byteLength > maxPictureBytes || data.toString("base64") !== picture)
     return;
   const jpg = data.subarray(0, 3).toString("hex") === "ffd8ff";
   if (!jpg && data.subarray(0, 8).toString("hex") !== "89504e470d0a1a0a")
@@ -85,13 +92,12 @@ export async function invoke(
     delete fields[name];
   }
   for (const name of params.header) {
-    const value = fields[name];
-    if (value != null) {
-      const trimmed = String(value).trim();
-      if (!/^[ -~]+$/.test(String(value)) || !trimmed || trimmed.length > 255)
-        return failure("Invalid idempotency key.");
-      headers.set(name, trimmed);
-    }
+    // The API rejects the request without a key, although its schema says optional.
+    const value = String(fields[name] ?? randomUUID());
+    const trimmed = value.trim();
+    if (!/^[ -~]+$/.test(value) || !trimmed || trimmed.length > 255)
+      return failure("Invalid idempotency key.");
+    headers.set(name, trimmed);
     delete fields[name];
   }
   let body: BodyInit | undefined;
@@ -100,7 +106,8 @@ export async function invoke(
     body = JSON.stringify(fields);
   } else if (binding.body === "multipart/form-data") {
     body = imageForm(fields.picture);
-    if (!body) return failure("Provide a base64 JPEG or PNG up to 10 MiB.");
+    if (!body)
+      return failure("The picture must be a JPEG or PNG up to 10 MiB.");
   }
   const timeout = AbortSignal.timeout(30000);
   try {

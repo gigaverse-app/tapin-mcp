@@ -21,7 +21,13 @@ test("stdio launches with the current runtime and no keyring or network", async 
     const client = new Client({ name: "stdio-test", version: "1" });
     t.after(() => client.close());
     await client.connect(transport);
-    assert.equal((await client.listTools()).tools.length, count);
+    const { tools } = await client.listTools();
+    assert.equal(tools.length, count);
+    if (count === 30)
+      assert.ok(
+        tools.find((tool) => tool.name === "upload_event_thumbnail").inputSchema
+          .properties.picture_path,
+      );
   }
 });
 

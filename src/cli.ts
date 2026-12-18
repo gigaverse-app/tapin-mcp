@@ -116,7 +116,7 @@ async function main() {
     );
     return;
   }
-  serveStdio(() => createServer(grant, { profile }));
+  serveStdio(() => createServer(grant, { profile, localFiles: true }));
 }
 main().catch((error) => {
   console.error(
