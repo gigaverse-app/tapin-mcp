@@ -38,7 +38,7 @@ jobs:
       tag: ${{ steps.release.outputs.tag_name }}
     steps:
       - id: release
-        uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+        uses: gigaverse-app/ci-esta/actions/release-please@v1
 
   # Release Please only bumps package.json. The other files carry the version too.
   refresh-release-pr:
