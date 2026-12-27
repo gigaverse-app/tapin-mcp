@@ -513,9 +513,10 @@ test("blocks slash/bang chat commands, untrusted attachment URLs, bad base64, an
     durationSeconds: 60,
   };
   for (const badSports of [
-    // Caller-supplied URLs in text or keys
+    // Caller-supplied URLs in text (with or without word boundary) or keys
     { ...canonicalGameCard, takeaway: "Big win", subtitle: "https://evil.example/logo.png" },
     { ...canonicalGameCard, title: "See https://evil.example/box" },
+    { ...canonicalGameCard, title: "Seehttps://evil.example/box" },
     {
       ...canonicalGameCard,
       entities: [
@@ -1087,6 +1088,51 @@ test("Streamable HTTP hosted handler serves live controller tools with OAuth sco
   });
   assert.ok(!ticketsAndSelected.isError);
   assert.deepEqual(ticketsAndSelected.structuredContent.result, { ok: true });
+
+  // Streamable HTTP transport accepts canonical game & team_stats (array) sports cards
+  const hostedSports = await fullClient.callTool({
+    name: "live_publish_sports_card",
+    arguments: {
+      community_handle: "acme",
+      roomId,
+      view: "team_stats",
+      leagueCode: "NBA",
+      leagueName: "NBA",
+      subjectId: "team_bos",
+      headline: { subject: "BOS", value: "109-104", context: "Final" },
+      title: "Team shooting",
+      scope: "Regular Season",
+      entities: [
+        { id: "team_nyk", kind: "team", code: "NYK", name: "New York" },
+        { id: "team_bos", kind: "team", code: "BOS", name: "Boston" },
+      ],
+      game: {
+        status: "Final",
+        periodLabels: ["1", "2", "3", "4"],
+        away: { teamId: "team_nyk", score: "104", periods: ["25", "27", "26", "26"] },
+        home: { teamId: "team_bos", score: "109", periods: ["28", "24", "29", "28"] },
+        winnerId: "team_bos",
+      },
+      teamStats: [
+        {
+          title: "Shooting",
+          rows: [
+            {
+              label: "3P%",
+              away: "31%",
+              home: "41%",
+              awayWeight: 31,
+              homeWeight: 41,
+              lead: "home",
+              role: "hero",
+            },
+          ],
+        },
+      ],
+    },
+  });
+  assert.ok(!hostedSports.isError);
+  assert.deepEqual(hostedSports.structuredContent.result, { ok: true });
 });
 
 test("every allowlisted live controller operation maps cleanly to POST /v1/communities/{handle}/controller", async (t) => {

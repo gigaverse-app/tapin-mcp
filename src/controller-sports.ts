@@ -26,7 +26,7 @@ export function hasCallerSuppliedUrl(root: unknown): boolean {
     const value = stack.pop();
     if (value === null || value === undefined) continue;
     if (typeof value === "string") {
-      if (/\bhttps?:\/\//i.test(value)) return true;
+      if (/https?:\/\//i.test(value)) return true;
       continue;
     }
     if (typeof value !== "object") continue;
