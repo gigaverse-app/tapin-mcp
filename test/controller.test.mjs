@@ -403,15 +403,75 @@ test("blocks slash/bang chat commands, untrusted attachment URLs, bad base64, an
     );
   }
 
-  // Untrusted attachment URL
+  // Untrusted attachment URL, non-443 port, or non-image attachment missing assetUrl
+  for (const attachment of [
+    { type: "image", imageUrl: "https://evil.example/a.png" },
+    { type: "image", imageUrl: "https://us-east.stream-io-cdn.com:8443/a.png" },
+    { type: "file", title: "doc.pdf" },
+  ]) {
+    assert.equal(
+      (
+        await call("live_send_chat", {
+          community_handle: "acme",
+          roomId,
+          attachments: [attachment],
+        })
+      ).isError,
+      true,
+    );
+  }
+  // get_chat cursor forbidden with pinnedOnly: true
   assert.equal(
     (
-      await call("live_send_chat", {
+      await call("live_get_chat", {
         community_handle: "acme",
         roomId,
-        attachments: [
-          { type: "image", imageUrl: "https://evil.example/a.png" },
-        ],
+        pinnedOnly: true,
+        cursor: "cursor_1",
+      })
+    ).isError,
+    true,
+  );
+  // Poll option over 100 chars
+  assert.equal(
+    (
+      await call("live_create_poll", {
+        community_handle: "acme",
+        roomId,
+        question: "Pick one",
+        options: ["A", "x".repeat(101)],
+      })
+    ).isError,
+    true,
+  );
+  // Invalid showcase promotionType or sort enum
+  assert.equal(
+    (
+      await call("live_get_showcase", {
+        community_handle: "acme",
+        roomId,
+        promotionType: ["invalid_type"],
+      })
+    ).isError,
+    true,
+  );
+  assert.equal(
+    (
+      await call("live_get_showcase", {
+        community_handle: "acme",
+        roomId,
+        sort: "bogus_sort",
+      })
+    ).isError,
+    true,
+  );
+  // Empty steps map in update_ai_controls rejected (null clears override; non-null needs 1..8 entries)
+  assert.equal(
+    (
+      await call("live_update_ai_controls", {
+        community_handle: "acme",
+        roomId,
+        changes: [{ feature: "polls", steps: {} }],
       })
     ).isError,
     true,
@@ -429,27 +489,120 @@ test("blocks slash/bang chat commands, untrusted attachment URLs, bad base64, an
     ).isError,
     true,
   );
-  // Sports card with caller-supplied URL (both shallow and nested > 8 levels deep)
-  for (const entities of [
-    [{ name: "LAL", logoUrl: "https://evil.example/logo.png" }],
-    [nestDeep(14, { note: "https://evil.example/deep" })],
+  // Sports card invalid payloads (URLs, legacy object teamStats, missing body, unmatched ids, bad bounds)
+  const canonicalGameCard = {
+    view: "game",
+    leagueCode: "NBA",
+    leagueName: "NBA",
+    subjectId: "team_bos",
+    headline: { subject: "Boston", value: "109-104", context: "Final" },
+    title: "QA Sports Card",
+    scope: "Regular Season",
+    entities: [
+      { id: "team_nyk", kind: "team", code: "NYK", name: "New York" },
+      { id: "team_bos", kind: "team", code: "BOS", name: "Boston" },
+    ],
+    game: {
+      status: "Final",
+      periodLabels: ["1", "2", "3", "4"],
+      away: { teamId: "team_nyk", score: "104", periods: ["25", "27", "26", "26"] },
+      home: { teamId: "team_bos", score: "109", periods: ["28", "24", "29", "28"] },
+      winnerId: "team_bos",
+    },
+    placement: "compact",
+    durationSeconds: 60,
+  };
+  for (const badSports of [
+    // Caller-supplied URLs in text or keys
+    { ...canonicalGameCard, takeaway: "Big win", subtitle: "https://evil.example/logo.png" },
+    { ...canonicalGameCard, title: "See https://evil.example/box" },
+    {
+      ...canonicalGameCard,
+      entities: [
+        { id: "team_nyk", kind: "team", code: "NYK", name: "New York", logoUrl: "https://evil.example/logo.png" },
+        { id: "team_bos", kind: "team", code: "BOS", name: "Boston" },
+      ],
+    },
+    // Legacy single-object teamStats (must be array of groups)
+    { ...canonicalGameCard, view: "team_stats", teamStats: { title: "Offense", rows: [] } },
+    // Missing required body for view
+    { ...canonicalGameCard, view: "team_stats" },
+    // Duplicate entity IDs
+    {
+      ...canonicalGameCard,
+      entities: [
+        { id: "team_bos", kind: "team", code: "BOS", name: "Boston" },
+        { id: "team_bos", kind: "team", code: "NYK", name: "New York" },
+      ],
+    },
+    // Unmatched subjectId
+    { ...canonicalGameCard, subjectId: "unknown_team" },
+    // Mismatched period counts
+    {
+      ...canonicalGameCard,
+      game: {
+        ...canonicalGameCard.game,
+        away: { teamId: "team_nyk", score: "104", periods: ["25", "27"] },
+      },
+    },
+    // Empty periodLabels
+    {
+      ...canonicalGameCard,
+      game: {
+        ...canonicalGameCard.game,
+        periodLabels: [],
+        away: { teamId: "team_nyk", score: "104", periods: [] },
+        home: { teamId: "team_bos", score: "109", periods: [] },
+      },
+    },
+    // winnerId not away or home
+    {
+      ...canonicalGameCard,
+      game: { ...canonicalGameCard.game, winnerId: "other_team" },
+    },
+    // subtitle without takeaway (Rule 12)
+    { ...canonicalGameCard, subtitle: "Trailed by 10 in Q3" },
+    // Equal weights with lead set (Rule 8)
+    {
+      ...canonicalGameCard,
+      view: "team_stats",
+      teamStats: [
+        {
+          title: "Shooting",
+          rows: [
+            { label: "FG%", away: "45%", home: "45%", awayWeight: 45, homeWeight: 45, lead: "home" },
+          ],
+        },
+      ],
+    },
+    // Multiple hero rows (Rule 10)
+    {
+      ...canonicalGameCard,
+      view: "team_stats",
+      teamStats: [
+        {
+          title: "Shooting",
+          rows: [
+            { label: "FG%", away: "44%", home: "48%", awayWeight: 44, homeWeight: 48, lead: "home", role: "hero" },
+            { label: "3P%", away: "31%", home: "39%", awayWeight: 31, homeWeight: 39, lead: "home", role: "hero" },
+          ],
+        },
+      ],
+    },
+    // Exceeding controller max lengths (leagueCode > 24, title > 120)
+    { ...canonicalGameCard, leagueCode: "X".repeat(25) },
+    { ...canonicalGameCard, title: "T".repeat(121) },
   ]) {
     assert.equal(
       (
         await call("live_publish_sports_card", {
           community_handle: "acme",
           roomId,
-          view: "game",
-          leagueCode: "NBA",
-          leagueName: "NBA",
-          subjectId: "g1",
-          headline: { subject: "LAL", value: "102-98" },
-          title: "Score",
-          scope: "Q4",
-          entities,
+          ...badSports,
         })
       ).isError,
       true,
+      "Expected sports card rejection for: " + JSON.stringify(badSports),
     );
   }
   // Invalid invite_members combinations & overlong label
@@ -592,7 +745,15 @@ test("restricts AI controls and guidelines scope to 'live' only and rejects 'com
     ["live_preview_guidelines", { freeTextGuideline: "Keep chat friendly." }],
     [
       "live_update_guidelines",
-      { guidelines: [{ processedGuideline: "Keep chat friendly." }] },
+      {
+        guidelines: [
+          {
+            rawGuideline: "Keep chat friendly.",
+            processedGuideline: "Keep chat friendly.",
+            defaultAction: "ACTION_DELETE",
+          },
+        ],
+      },
     ],
   ];
 
@@ -1007,11 +1168,31 @@ test("every allowlisted live controller operation maps cleanly to POST /v1/commu
       view: "game",
       leagueCode: "NBA",
       leagueName: "NBA",
-      subjectId: "g1",
-      headline: { subject: "LAL", value: "102-98" },
-      title: "Final Score",
-      scope: "Final",
-      entities: [{ id: "lal", name: "Lakers" }],
+      subjectId: "team_bos",
+      headline: { subject: "Boston", value: "109-104", context: "Final" },
+      title: "QA Sports Card",
+      scope: "Regular Season",
+      entities: [
+        { id: "team_nyk", kind: "team", code: "NYK", name: "New York" },
+        { id: "team_bos", kind: "team", code: "BOS", name: "Boston" },
+      ],
+      game: {
+        status: "Final",
+        periodLabels: ["1", "2", "3", "4"],
+        away: {
+          teamId: "team_nyk",
+          score: "104",
+          periods: ["25", "27", "26", "26"],
+        },
+        home: {
+          teamId: "team_bos",
+          score: "109",
+          periods: ["28", "24", "29", "28"],
+        },
+        winnerId: "team_bos",
+      },
+      placement: "compact",
+      durationSeconds: 60,
     },
     get_showcase: { limit: 10 },
     get_showcase_product: { promotionId: "promo_1", discountId: "123" },
@@ -1034,6 +1215,7 @@ test("every allowlisted live controller operation maps cleanly to POST /v1/commu
       scope: "live",
       guidelines: [
         {
+          rawGuideline: "Keep chat friendly.",
           processedGuideline: "Keep chat friendly.",
           defaultAction: "ACTION_DELETE",
         },
@@ -1081,6 +1263,159 @@ test("every allowlisted live controller operation maps cleanly to POST /v1/commu
       roomId,
       operation: spec.operation,
       arguments: opArgs,
+    });
+  }
+  assert.equal(calls.length, 0);
+});
+
+test("publish_sports_card validates all 4 canonical views (game, player_game, standings, team_stats) end-to-end", async (t) => {
+  const { call, calls } = await connect(t, {
+    respond: async (req) => {
+      const body = await req.json();
+      return Response.json({
+        ok: true,
+        roomId: body.roomId,
+        communityHandle: "acme",
+        operation: body.operation,
+        result: { widgetId: "sports-" + body.arguments.view, view: body.arguments.view },
+      });
+    },
+  });
+
+  const baseEntities = [
+    { id: "team_nyk", kind: "team", code: "NYK", name: "New York", color: "#006BB6" },
+    { id: "team_bos", kind: "team", code: "BOS", name: "Boston", color: "#007A33" },
+  ];
+  const baseGame = {
+    status: "Final",
+    periodLabels: ["1", "2", "3", "4"],
+    away: { teamId: "team_nyk", score: "104", periods: ["25", "27", "26", "26"] },
+    home: { teamId: "team_bos", score: "109", periods: ["28", "24", "29", "28"] },
+    winnerId: "team_bos",
+  };
+
+  const validCards = [
+    // 1. Canonical game card (matching live QA fixture)
+    {
+      view: "game",
+      leagueCode: "NBA",
+      leagueName: "NBA",
+      subjectId: "team_bos",
+      headline: { subject: "Boston", value: "109-104", context: "Final" },
+      title: "QA Sports Card",
+      scope: "Regular Season",
+      entities: baseEntities,
+      game: baseGame,
+      placement: "compact",
+      durationSeconds: 60,
+    },
+    // 2. team_stats card with array of groups, weights, lead, and single hero role
+    {
+      view: "team_stats",
+      leagueCode: "NBA",
+      leagueName: "NBA",
+      subjectId: "team_bos",
+      headline: { subject: "BOS 3P%", value: "41.2%", context: "vs 31.0%" },
+      title: "Team shooting comparison",
+      takeaway: "Boston won from deep",
+      subtitle: "Outshot New York by 10.2% from three",
+      scope: "Regular Season",
+      entities: baseEntities,
+      game: baseGame,
+      teamStats: [
+        {
+          title: "Shooting",
+          rows: [
+            {
+              label: "3-Point %",
+              away: "31.0%",
+              home: "41.2%",
+              awayWeight: 31,
+              homeWeight: 41.2,
+              lead: "home",
+              role: "hero",
+            },
+            {
+              label: "Rebounds",
+              away: "42",
+              home: "42",
+              awayWeight: 42,
+              homeWeight: 42,
+              role: "support",
+            },
+          ],
+        },
+      ],
+      placement: "featured",
+      durationSeconds: 90,
+    },
+    // 3. player_game card with person entity, hero, game, and table
+    {
+      view: "player_game",
+      leagueCode: "NBA",
+      leagueName: "NBA",
+      subjectId: "player_jt",
+      headline: { subject: "Tatum", value: "34 pts, 8 reb" },
+      title: "Player box score",
+      scope: "Regular Season",
+      entities: [
+        ...baseEntities,
+        {
+          id: "player_jt",
+          kind: "person",
+          code: "JT",
+          name: "Jayson Tatum",
+          jersey: "0",
+          position: "F",
+          teamId: "team_bos",
+        },
+      ],
+      game: baseGame,
+      hero: { value: "34", unit: "points" },
+      tables: [
+        {
+          title: "Scoring",
+          columns: ["PTS", "REB", "AST"],
+          rows: [{ entityId: "player_jt", values: ["34", "8", "5"], priorityScore: 95 }],
+          highlight: ["PTS"],
+        },
+      ],
+    },
+    // 4. standings card with tables only
+    {
+      view: "standings",
+      leagueCode: "NBA",
+      leagueName: "NBA",
+      subjectId: "team_bos",
+      headline: { subject: "BOS", value: "1st East" },
+      title: "Eastern Conference",
+      scope: "Regular Season",
+      entities: baseEntities,
+      tables: [
+        {
+          title: "Atlantic Division",
+          columns: ["W", "L"],
+          rows: [
+            { entityId: "team_bos", values: ["24", "7"] },
+            { entityId: "team_nyk", values: ["20", "11"] },
+          ],
+        },
+      ],
+    },
+  ];
+
+  for (const card of validCards) {
+    const res = await call("live_publish_sports_card", {
+      community_handle: "acme",
+      roomId,
+      ...card,
+    });
+    assert.ok(!res.isError, card.view + " failed: " + JSON.stringify(res));
+    const req = calls.pop();
+    assert.deepEqual(await req.json(), {
+      roomId,
+      operation: "publish_sports_card",
+      arguments: card,
     });
   }
   assert.equal(calls.length, 0);

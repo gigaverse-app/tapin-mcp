@@ -1,5 +1,6 @@
 import type { Tool } from "@modelcontextprotocol/server";
 import { z } from "zod";
+import { publishSportsCardArgsSchema } from "./controller-sports.js";
 
 export const communityHandleSchema = z
   .string()
@@ -36,10 +37,24 @@ const entityIdSchema = z
   .max(128)
   .refine((v) => !/[\x00-\x1f]/.test(v), "Must not contain control characters.");
 
+const widgetIdSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(256)
+  .refine((v) => !/[\x00-\x1f]/.test(v), "Must not contain control characters.");
+
 const messageIdSchema = z
   .string()
   .min(1)
   .max(128)
+  .regex(/^[A-Za-z0-9_.:-]+$/, "Must be a valid message identifier.")
+  .refine((v) => !v.includes(".."), "Must not contain path traversal segments.");
+
+const qnaMessageIdSchema = z
+  .string()
+  .min(1)
+  .max(256)
   .regex(/^[A-Za-z0-9_.:-]+$/, "Must be a valid message identifier.")
   .refine((v) => !v.includes(".."), "Must not contain path traversal segments.");
 
@@ -87,6 +102,7 @@ function isTrustedStreamCdnUrl(value: string): boolean {
       parsed.protocol !== "https:" ||
       parsed.username ||
       parsed.password ||
+      (parsed.port !== "" && parsed.port !== "443") ||
       !parsed.hostname
     )
       return false;
@@ -114,31 +130,6 @@ function isValidBase64Attachment(value: string): boolean {
   );
 }
 
-function hasCallerSuppliedUrl(root: unknown): boolean {
-  const seen = new WeakSet<object>();
-  const stack: unknown[] = [root];
-  while (stack.length > 0) {
-    const value = stack.pop();
-    if (value === null || value === undefined) continue;
-    if (typeof value === "string") {
-      if (/^https?:\/\//i.test(value.trim())) return true;
-      continue;
-    }
-    if (typeof value !== "object") continue;
-    if (seen.has(value)) continue;
-    seen.add(value);
-    if (Array.isArray(value)) {
-      for (const item of value) stack.push(item);
-      continue;
-    }
-    for (const [key, nested] of Object.entries(value)) {
-      if (/(?:^|_)(?:url|href|logo|logourl)$/i.test(key)) return true;
-      if (nested !== null && nested !== undefined) stack.push(nested);
-    }
-  }
-  return false;
-}
-
 const trustedCdnUrlSchema = z
   .string()
   .max(2048)
@@ -153,15 +144,32 @@ const chatAttachmentInputSchema = z
     assetUrl: trustedCdnUrlSchema.optional(),
     imageUrl: trustedCdnUrlSchema.optional(),
     thumbUrl: trustedCdnUrlSchema.optional(),
-    title: z.string().max(200).optional(),
-    mimeType: z.string().max(100).optional(),
-    fallback: z.string().max(500).optional(),
+    title: z
+      .string()
+      .min(1)
+      .max(200)
+      .regex(/\S/, "Title must not be blank.")
+      .optional(),
+    mimeType: z
+      .string()
+      .min(1)
+      .max(100)
+      .regex(/^[A-Za-z0-9.+-]+\/[A-Za-z0-9.+-]+$/, "Must be a valid MIME type.")
+      .optional(),
+    fallback: z
+      .string()
+      .min(1)
+      .max(500)
+      .regex(/\S/, "Fallback must not be blank.")
+      .optional(),
   })
   .strict()
   .refine(
     (value) =>
-      value.type !== "image" || Boolean(value.imageUrl || value.assetUrl),
-    "Image attachments require imageUrl or assetUrl.",
+      value.type === "image"
+        ? Boolean(value.imageUrl || value.assetUrl)
+        : Boolean(value.assetUrl),
+    "Image attachments require imageUrl or assetUrl; file, video, and audio attachments require assetUrl.",
   );
 
 const recordingVisibilitySchema = z.enum([
@@ -214,32 +222,44 @@ const guidelineWeightSchema = z.enum([
   "WEIGHT_MAXIMUM",
 ]);
 
+const promotionTypeSchema = z.enum([
+  "product",
+  "donation",
+  "offer",
+  "ticket",
+  "subscription",
+]);
+
+const showcaseSortSchema = z.enum([
+  "newest",
+  "oldest",
+  "title_asc",
+  "title_desc",
+  "price_asc",
+  "price_desc",
+  "live_activity",
+]);
+
 const guidelineInputSchema = z
   .object({
     guidelineId: entityIdSchema.optional(),
-    rawGuideline: z.string().trim().min(1).max(1000).optional(),
-    processedGuideline: z.string().trim().min(1).max(2000).optional(),
+    rawGuideline: z.string().trim().min(1).max(1000),
+    processedGuideline: z.string().trim().min(1).max(1000),
     weight: guidelineWeightSchema.optional(),
-    defaultAction: guidelineActionSchema.optional(),
+    defaultAction: guidelineActionSchema,
     examples: z
       .array(
         z
           .object({
             message: z.string().trim().min(1).max(500),
-            action: guidelineActionSchema.nullable().optional(),
+            action: guidelineActionSchema,
           })
           .strict(),
       )
-      .max(20)
+      .max(10)
       .optional(),
   })
-  .strict()
-  .refine(
-    (value) =>
-      value.rawGuideline !== undefined ||
-      value.processedGuideline !== undefined,
-    "Provide rawGuideline or processedGuideline.",
-  );
+  .strict();
 
 const participantArgsSchema = z
   .object({
@@ -263,7 +283,7 @@ const messageIdArgsSchema = z
 
 const widgetIdArgsSchema = z
   .object({
-    widgetId: entityIdSchema.describe(
+    widgetId: widgetIdSchema.describe(
       "Target live widget ID from live_list_widgets.",
     ),
   })
@@ -668,7 +688,7 @@ export const controllerOperations = [
     destructive: false,
     title: "Read live chat",
     description:
-      "Read recent live chat messages from the active room. Pass nextCursor as cursor to fetch another page.",
+      "Read recent live chat messages from the active room. Pass nextCursor as cursor to fetch another page (cursor is not supported when pinnedOnly is true).",
     argsSchema: z
       .object({
         limit: listLimit100Schema.optional(),
@@ -676,7 +696,11 @@ export const controllerOperations = [
         includeDeleted: z.boolean().optional(),
         pinnedOnly: z.boolean().optional(),
       })
-      .strict(),
+      .strict()
+      .refine(
+        (value) => !(value.pinnedOnly && value.cursor !== undefined),
+        "cursor is not supported when pinnedOnly is true.",
+      ),
   }),
   op("get_message", {
     owner: "ai",
@@ -692,10 +716,12 @@ export const controllerOperations = [
     destructive: false,
     title: "Get live chat thread replies",
     description:
-      "Read thread replies for a parent message in the active live room. Pass nextCursor as cursor to fetch another page.",
+      "Read thread replies for a parent message in the active live room when thread replies are enabled. Pass nextCursor as cursor to fetch another page.",
     argsSchema: z
       .object({
-        parentId: messageIdSchema.describe("Parent message ID."),
+        parentId: messageIdSchema.describe(
+          "Parent message ID for thread replies (distinct from quoted replyTo messages).",
+        ),
         limit: listLimit100Schema.optional(),
         cursor: cursorSchema.optional(),
       })
@@ -753,12 +779,20 @@ export const controllerOperations = [
     destructive: false,
     title: "Send live chat message",
     description:
-      "Post a chat message in the active live room as the authorized creator. Slash or bang commands are refused.",
+      "Post a chat message in the active live room as the authorized creator. Use replyTo for a quoted reply; parentId creates a thread reply only when thread replies are enabled. Slash or bang commands are refused.",
     argsSchema: z
       .object({
         text: safeChatTextSchema.optional(),
-        replyTo: messageIdSchema.optional(),
-        parentId: messageIdSchema.optional(),
+        replyTo: messageIdSchema
+          .optional()
+          .describe(
+            "Optional message ID to quote-reply to (distinct from thread replies).",
+          ),
+        parentId: messageIdSchema
+          .optional()
+          .describe(
+            "Optional parent message ID for a thread reply when thread replies are enabled.",
+          ),
         showInChannel: z.boolean().optional(),
         attachments: z.array(chatAttachmentInputSchema).min(1).max(5).optional(),
         mentionedUserIds: z.array(entityIdSchema).max(20).optional(),
@@ -786,15 +820,16 @@ export const controllerOperations = [
       .object({
         filename: z
           .string()
+          .trim()
           .min(1)
           .max(120)
+          .regex(
+            /^[A-Za-z0-9][A-Za-z0-9._ -]{0,119}$/,
+            "Filename must be a safe basename starting with an alphanumeric character.",
+          )
           .refine(
-            (v) =>
-              v.trim().length > 0 &&
-              v !== "." &&
-              v !== ".." &&
-              !/[\/\\\x00-\x1f]/.test(v),
-            "Filename must be a safe basename without path separators.",
+            (v) => !v.includes(".."),
+            "Filename must not contain path traversal segments.",
           ),
         contentType: z.enum([
           "image/png",
@@ -973,7 +1008,7 @@ export const controllerOperations = [
       "Extend or shorten how long a live widget remains highlighted on stage.",
     argsSchema: z
       .object({
-        widgetId: entityIdSchema.describe("Target live widget ID."),
+        widgetId: widgetIdSchema.describe("Target live widget ID."),
         durationSeconds: z.number().int().min(1).max(600),
       })
       .strict(),
@@ -1014,7 +1049,7 @@ export const controllerOperations = [
       .object({
         question: z.string().trim().min(1).max(200),
         options: z
-          .array(z.string().trim().min(1).max(150))
+          .array(z.string().trim().min(1).max(100))
           .min(2)
           .max(6)
           .refine(
@@ -1023,7 +1058,7 @@ export const controllerOperations = [
               items.length,
             "Poll options must be unique.",
           )
-          .describe("Between 2 and 6 unique non-empty poll choices."),
+          .describe("Between 2 and 6 unique non-empty poll choices (1-100 chars each)."),
         durationSeconds: z.number().int().min(16).max(600).optional(),
       })
       .strict(),
@@ -1036,7 +1071,7 @@ export const controllerOperations = [
     description: "Reopen an existing poll widget on the live stage.",
     argsSchema: z
       .object({
-        widgetId: entityIdSchema.describe("Existing poll widget ID."),
+        widgetId: widgetIdSchema.describe("Existing poll widget ID."),
         durationSeconds: z.number().int().min(16).max(600).optional(),
       })
       .strict(),
@@ -1118,36 +1153,7 @@ export const controllerOperations = [
     title: "Publish live sports card",
     description:
       "Publish a structured sports stat card widget to the live stage without external URLs.",
-    argsSchema: z
-      .object({
-        view: z.enum(["game", "player_game", "standings", "team_stats"]),
-        leagueCode: entityIdSchema,
-        leagueName: z.string().trim().min(1).max(128),
-        subjectId: entityIdSchema,
-        headline: z
-          .object({
-            subject: z.string().trim().min(1).max(200),
-            value: z.string().trim().min(1).max(200),
-            context: z.string().trim().min(1).max(300).optional(),
-          })
-          .strict(),
-        title: z.string().trim().min(1).max(200),
-        scope: z.string().trim().min(1).max(128),
-        entities: z.array(z.record(z.string(), z.unknown())).min(1).max(50),
-        game: z.record(z.string(), z.unknown()).optional(),
-        hero: z.record(z.string(), z.unknown()).optional(),
-        tables: z.array(z.record(z.string(), z.unknown())).max(10).optional(),
-        teamStats: z.record(z.string(), z.unknown()).optional(),
-        takeaway: z.string().trim().min(1).max(500).optional(),
-        subtitle: z.string().trim().min(1).max(200).optional(),
-        placement: z.enum(["compact", "featured"]).optional(),
-        durationSeconds: z.number().int().min(5).max(300).optional(),
-      })
-      .strict()
-      .refine(
-        (value) => !hasCallerSuppliedUrl(value),
-        "Sports cards cannot include caller-supplied URLs or logo fields.",
-      ),
+    argsSchema: publishSportsCardArgsSchema,
   }),
 
   // =========================================================================
@@ -1162,9 +1168,9 @@ export const controllerOperations = [
       "List products and promotions available in the active live room's showcase. Pass nextCursor as cursor to fetch another page.",
     argsSchema: z
       .object({
-        promotionType: z.array(entityIdSchema).min(1).max(20).optional(),
+        promotionType: z.array(promotionTypeSchema).min(1).max(20).optional(),
         search: z.string().max(100).optional(),
-        sort: entityIdSchema.optional(),
+        sort: showcaseSortSchema.optional(),
         limit: listLimit200Schema.optional(),
         cursor: cursorSchema.optional(),
         countTotal: z.boolean().optional(),
@@ -1266,10 +1272,10 @@ export const controllerOperations = [
       "Approve, reject, restore or reorder a question on the live Q&A host board.",
     argsSchema: z
       .object({
-        messageId: messageIdSchema.describe("Q&A question message ID."),
+        messageId: qnaMessageIdSchema.describe("Q&A question message ID."),
         approved: z.boolean().optional(),
         removed: z.boolean().optional(),
-        beforeMessageId: messageIdSchema.nullable().optional(),
+        beforeMessageId: qnaMessageIdSchema.nullable().optional(),
       })
       .strict()
       .refine(
@@ -1294,7 +1300,7 @@ export const controllerOperations = [
     argsSchema: z
       .object({
         phase: z.enum(["off", "voting", "answering"]),
-        messageId: messageIdSchema.optional(),
+        messageId: qnaMessageIdSchema.optional(),
       })
       .strict()
       .refine(
@@ -1349,15 +1355,27 @@ export const controllerOperations = [
           .array(
             z
               .object({
-                feature: entityIdSchema.describe("AI feature identifier."),
+                feature: z
+                  .string()
+                  .trim()
+                  .min(1)
+                  .max(64)
+                  .describe("AI feature identifier."),
                 steps: z
                   .record(z.string().min(1).max(64), z.string().min(1).max(64))
+                  .refine(
+                    (obj) => {
+                      const len = Object.keys(obj).length;
+                      return len >= 1 && len <= 8;
+                    },
+                    "steps must contain 1 to 8 dimension entries (or null to clear).",
+                  )
                   .nullable(),
               })
               .strict(),
           )
           .min(1)
-          .max(50),
+          .max(64),
         revision: z.number().int().min(0).optional(),
       })
       .strict(),
@@ -1405,7 +1423,7 @@ export const controllerOperations = [
     argsSchema: z
       .object({
         scope: liveOnlyScopeSchema.optional(),
-        guidelines: z.array(guidelineInputSchema).max(100),
+        guidelines: z.array(guidelineInputSchema).max(50),
         guidelineSetId: entityIdSchema.optional(),
       })
       .strict(),
@@ -1429,7 +1447,8 @@ export const controllerOperations = [
     argsSchema: z
       .object({
         limit: listLimit100Schema.optional(),
-        cursor: cursorSchema.optional(),
+        cursor: z.string().min(1).max(128).optional(),
+        countTotal: z.boolean().optional(),
       })
       .strict(),
   }),
