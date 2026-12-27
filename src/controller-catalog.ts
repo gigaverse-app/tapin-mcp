@@ -23,12 +23,49 @@ export const roomIdSchema = z
   .regex(/^\S+$/, "Must be a non-empty room ID without whitespace.")
   .describe("Exact active live room ID (Room.uid) returned by live_get_controller.");
 
-const participantIdSchema = z
-  .string()
-  .trim()
-  .min(1)
-  .max(255)
-  .refine((v) => !/[\x00-\x1f]/.test(v), "Must not contain control characters.");
+// INVARIANT: Path-interpolated IDs (widgetId, messageId, promotionId, rtmpSettingId,
+// guidelineId) reject slashes, query/fragment delimiters, whitespace, control chars,
+// and ".." traversal segments before reaching any upstream API call.
+function safePathIdSchema(maxLength: number, label: string) {
+  return z
+    .string()
+    .min(1)
+    .max(maxLength)
+    .regex(
+      /^[A-Za-z0-9_.:-]+$/,
+      `Must be a valid ${label} without path separators, query characters, or whitespace.`,
+    )
+    .refine(
+      (v) => !v.includes(".."),
+      `Must not contain path traversal segments in ${label}.`,
+    );
+}
+
+// Mirrors server-side user/participant identifier safety (permits '@' while blocking
+// path/query injection, whitespace, control characters, and ".." traversal).
+function safeUserIdSchema(maxLength: number, label: string) {
+  return z
+    .string()
+    .min(1)
+    .max(maxLength)
+    .regex(
+      /^[A-Za-z0-9_.:@-]+$/,
+      `Must be a valid ${label} without path separators, query characters, or whitespace.`,
+    )
+    .refine(
+      (v) => !v.includes(".."),
+      `Must not contain path traversal segments in ${label}.`,
+    );
+}
+
+const participantIdSchema = safeUserIdSchema(255, "participantId");
+const mentionedUserIdSchema = safeUserIdSchema(128, "userId");
+const widgetIdSchema = safePathIdSchema(256, "widgetId");
+const messageIdSchema = safePathIdSchema(128, "messageId");
+const qnaMessageIdSchema = safePathIdSchema(256, "messageId");
+const promotionIdSchema = safePathIdSchema(128, "promotionId");
+const rtmpSettingIdSchema = safePathIdSchema(128, "rtmpSettingId");
+const guidelineIdSchema = safePathIdSchema(128, "guidelineId");
 
 const entityIdSchema = z
   .string()
@@ -36,27 +73,6 @@ const entityIdSchema = z
   .min(1)
   .max(128)
   .refine((v) => !/[\x00-\x1f]/.test(v), "Must not contain control characters.");
-
-const widgetIdSchema = z
-  .string()
-  .trim()
-  .min(1)
-  .max(256)
-  .refine((v) => !/[\x00-\x1f]/.test(v), "Must not contain control characters.");
-
-const messageIdSchema = z
-  .string()
-  .min(1)
-  .max(128)
-  .regex(/^[A-Za-z0-9_.:-]+$/, "Must be a valid message identifier.")
-  .refine((v) => !v.includes(".."), "Must not contain path traversal segments.");
-
-const qnaMessageIdSchema = z
-  .string()
-  .min(1)
-  .max(256)
-  .regex(/^[A-Za-z0-9_.:-]+$/, "Must be a valid message identifier.")
-  .refine((v) => !v.includes(".."), "Must not contain path traversal segments.");
 
 const numericIdStringSchema = z
   .string()
@@ -242,7 +258,7 @@ const showcaseSortSchema = z.enum([
 
 const guidelineInputSchema = z
   .object({
-    guidelineId: entityIdSchema.optional(),
+    guidelineId: guidelineIdSchema.optional(),
     rawGuideline: z.string().trim().min(1).max(1000),
     processedGuideline: z.string().trim().min(1).max(1000),
     weight: guidelineWeightSchema.optional(),
@@ -291,7 +307,7 @@ const widgetIdArgsSchema = z
 
 const rtmpArgsSchema = z
   .object({
-    rtmpSettingId: entityIdSchema.describe(
+    rtmpSettingId: rtmpSettingIdSchema.describe(
       "RTMP destination setting ID from live_list_rtmp_settings.",
     ),
   })
@@ -795,7 +811,7 @@ export const controllerOperations = [
           ),
         showInChannel: z.boolean().optional(),
         attachments: z.array(chatAttachmentInputSchema).min(1).max(5).optional(),
-        mentionedUserIds: z.array(entityIdSchema).max(20).optional(),
+        mentionedUserIds: z.array(mentionedUserIdSchema).max(20).optional(),
       })
       .strict()
       .refine(
@@ -1186,7 +1202,7 @@ export const controllerOperations = [
       "Inspect a single showcase product in the active live room, with optional discount pricing preview.",
     argsSchema: z
       .object({
-        promotionId: entityIdSchema,
+        promotionId: promotionIdSchema,
         discountId: numericIdStringSchema.optional(),
       })
       .strict(),
@@ -1200,7 +1216,7 @@ export const controllerOperations = [
       "Feature a showcase product on the live stage with optional discount and display duration.",
     argsSchema: z
       .object({
-        promotionId: entityIdSchema,
+        promotionId: promotionIdSchema,
         discountId: numericIdStringSchema.optional(),
         durationSeconds: z.number().int().min(5).max(300).optional(),
         triggerMessage: z.string().trim().min(1).max(300).optional(),
@@ -1216,7 +1232,7 @@ export const controllerOperations = [
       "Activate a product on the active live room's showcase shelf, optionally with a discount.",
     argsSchema: z
       .object({
-        promotionId: entityIdSchema,
+        promotionId: promotionIdSchema,
         discountId: numericIdStringSchema.optional(),
       })
       .strict(),
@@ -1229,7 +1245,7 @@ export const controllerOperations = [
     description: "Remove a product from the active live room's showcase shelf.",
     argsSchema: z
       .object({
-        promotionId: entityIdSchema,
+        promotionId: promotionIdSchema,
       })
       .strict(),
   }),
@@ -1424,7 +1440,7 @@ export const controllerOperations = [
       .object({
         scope: liveOnlyScopeSchema.optional(),
         guidelines: z.array(guidelineInputSchema).max(50),
-        guidelineSetId: entityIdSchema.optional(),
+        guidelineSetId: guidelineIdSchema.optional(),
       })
       .strict(),
   }),

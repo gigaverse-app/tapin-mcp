@@ -1466,3 +1466,235 @@ test("publish_sports_card validates all 4 canonical views (game, player_game, st
   }
   assert.equal(calls.length, 0);
 });
+
+test("blocks path/query/fragment traversal IDs across widgets, showcase, RTMP, participants, mentions, and guidelines with 0 upstream calls", async (t) => {
+  const { call, calls } = await connect(t);
+  const badIds = [
+    "../channels/messaging/other?limit=10",
+    "a/b",
+    "a\\b",
+    "id?limit=1",
+    "id#frag",
+    "..",
+    "bad id",
+  ];
+
+  for (const badId of badIds) {
+    const vectors = [
+      ["live_pin_widget", { widgetId: badId }],
+      ["live_unpin_widget", { widgetId: badId }],
+      ["live_dismiss_widget", { widgetId: badId }],
+      ["live_set_widget_expiry", { widgetId: badId, durationSeconds: 30 }],
+      ["live_reopen_poll", { widgetId: badId, durationSeconds: 30 }],
+      ["live_get_showcase_product", { promotionId: badId }],
+      ["live_push_showcase", { promotionId: badId }],
+      ["live_activate_showcase_item", { promotionId: badId }],
+      ["live_deactivate_showcase_item", { promotionId: badId }],
+      ["live_start_rtmp", { rtmpSettingId: badId }],
+      ["live_stop_rtmp", { rtmpSettingId: badId }],
+      ["live_invite_to_stage", { participantId: badId }],
+      ["live_get_video_moderation", { participantId: badId }],
+      ["live_send_chat", { text: "hi", mentionedUserIds: [badId] }],
+      ["live_update_guidelines", { guidelineSetId: badId, guidelines: [] }],
+    ];
+    for (const [toolName, args] of vectors) {
+      const res = await call(toolName, {
+        community_handle: "acme",
+        roomId,
+        ...args,
+      });
+      assert.equal(
+        res.isError,
+        true,
+        `${toolName} must reject traversal ID ${JSON.stringify(badId)}`,
+      );
+    }
+  }
+  assert.equal(calls.length, 0);
+});
+
+test("rejects hyphenated, snake_case, and mixed-case secret/private keys at any nesting depth", async (t) => {
+  const leakedObjects = [
+    { "controller-context": { actor: "internal" } },
+    { controller_context: { actor: "internal" } },
+    { "rtmp-key": "sk_live_secret" },
+    { rtmp_url: "rtmps://live.example/secret" },
+    { "stream-key": "stream_secret" },
+    { "access-token": "ya29.secret" },
+    { bearer_token: "bearer_secret" },
+    { "auth-token": "auth_secret" },
+    { "private-key": "pem_secret" },
+    { "Set-Cookie": "sid=secret" },
+  ];
+
+  let nextBody = baseState;
+  const { call } = await connect(t, {
+    respond: () => Response.json(nextBody),
+  });
+
+  for (const leaked of leakedObjects) {
+    nextBody = { ...baseState, nested: nestDeep(15, leaked) };
+    const getRes = await call("live_get_controller", {
+      community_handle: "acme",
+    });
+    assert.equal(getRes.isError, true, "GET must reject " + JSON.stringify(leaked));
+    assert.match(getRes.content[0].text, /forbidden/i);
+
+    nextBody = {
+      ok: true,
+      roomId,
+      communityHandle: "acme",
+      operation: "list_rtmp_settings",
+      result: nestDeep(15, leaked),
+    };
+    const postRes = await call("live_list_rtmp_settings", {
+      community_handle: "acme",
+      roomId,
+    });
+    assert.equal(postRes.isError, true, "POST must reject " + JSON.stringify(leaked));
+    assert.match(postRes.content[0].text, /forbidden/i);
+    assert.doesNotMatch(
+      JSON.stringify(postRes),
+      /sk_live_secret|stream_secret|ya29\.secret|bearer_secret|auth_secret|pem_secret|sid=secret/,
+    );
+  }
+});
+
+test("provides named recovery hints for disabled threads and uploads without leaking server body", async (t) => {
+  let nextResponse = () => new Response(null, { status: 400 });
+  const { call } = await connect(t, {
+    respond: () => nextResponse(),
+  });
+
+  // 1. send_chat with parentId -> thread replies disabled (HTTP problem+json with secret marker)
+  nextResponse = () =>
+    new Response(
+      JSON.stringify({
+        type: "https://api.tapin.io/problems/invalid-request",
+        detail:
+          "Threaded replies (parentId) are disabled for this live chat channel type; SECRET_MARKER_1",
+      }),
+      { status: 400, headers: { "content-type": "application/problem+json" } },
+    );
+  const sendThreadDisabled = await call("live_send_chat", {
+    community_handle: "acme",
+    roomId,
+    text: "reply",
+    parentId: "m1",
+  });
+  assert.equal(sendThreadDisabled.isError, true);
+  assert.match(sendThreadDisabled.content[0].text, /Thread replies are not enabled/);
+  assert.match(sendThreadDisabled.content[0].text, /replyTo/);
+  assert.doesNotMatch(sendThreadDisabled.content[0].text, /SECRET_MARKER_1/);
+
+  // 2. send_chat with parentId -> nested thread reply unsupported
+  nextResponse = () =>
+    new Response(
+      JSON.stringify({
+        detail:
+          "Nested thread replies are not supported; parentId must reference a top-level message SECRET_MARKER_2",
+      }),
+      { status: 400, headers: { "content-type": "application/problem+json" } },
+    );
+  const nestedThread = await call("live_send_chat", {
+    community_handle: "acme",
+    roomId,
+    text: "reply",
+    parentId: "m2",
+  });
+  assert.equal(nestedThread.isError, true);
+  assert.match(nestedThread.content[0].text, /Nested thread replies are not supported/);
+  assert.doesNotMatch(nestedThread.content[0].text, /SECRET_MARKER_2/);
+
+  // 3. get_thread_replies -> thread replies disabled
+  nextResponse = () =>
+    new Response(
+      JSON.stringify({
+        detail:
+          "Threaded replies are disabled for this live chat channel type SECRET_MARKER_3",
+      }),
+      { status: 400, headers: { "content-type": "application/problem+json" } },
+    );
+  const getThreadDisabled = await call("live_get_thread_replies", {
+    community_handle: "acme",
+    roomId,
+    parentId: "m1",
+  });
+  assert.equal(getThreadDisabled.isError, true);
+  assert.match(getThreadDisabled.content[0].text, /Thread replies are not enabled/);
+  assert.doesNotMatch(getThreadDisabled.content[0].text, /SECRET_MARKER_3/);
+
+  // 4. upload_chat_attachment -> file uploads disabled
+  nextResponse = () =>
+    new Response(
+      JSON.stringify({
+        detail:
+          "File uploads are disabled for this live chat channel type SECRET_MARKER_4",
+      }),
+      { status: 400, headers: { "content-type": "application/problem+json" } },
+    );
+  const uploadDisabled = await call("live_upload_chat_attachment", {
+    community_handle: "acme",
+    roomId,
+    filename: "note.txt",
+    contentType: "text/plain",
+    contentBase64: Buffer.from("hello").toString("base64"),
+  });
+  assert.equal(uploadDisabled.isError, true);
+  assert.match(uploadDisabled.content[0].text, /attachment uploads are not enabled/);
+  assert.match(uploadDisabled.content[0].text, /live_send_chat/);
+  assert.doesNotMatch(uploadDisabled.content[0].text, /SECRET_MARKER_4/);
+
+  // 5. send_chat WITHOUT parentId returning 400 does NOT emit thread recovery hint or leak body
+  nextResponse = () =>
+    new Response(
+      JSON.stringify({
+        detail: "Threaded replies are disabled SECRET_MARKER_5",
+      }),
+      { status: 400, headers: { "content-type": "application/problem+json" } },
+    );
+  const plainSend400 = await call("live_send_chat", {
+    community_handle: "acme",
+    roomId,
+    text: "plain message",
+  });
+  assert.equal(plainSend400.isError, true);
+  assert.doesNotMatch(plainSend400.content[0].text, /Thread replies|SECRET_MARKER_5/);
+
+  // 6. Injected SDK LiveControllerHttpError maps to same static recovery hint without leaking raw message
+  const { call: sdkCall } = await connect(t, {
+    options: {
+      liveController: ({ communityHandle, roomId: boundRoom }) => ({
+        communityHandle,
+        getBoundRoomId: () => boundRoom ?? null,
+        async getState() {
+          return baseState;
+        },
+        async execute() {
+          const err = new Error(
+            "File uploads are disabled for this live chat channel type SECRET_MARKER_6",
+          );
+          Object.assign(err, {
+            name: "LiveControllerHttpError",
+            status: 400,
+            details: {
+              detail:
+                "File uploads are disabled for this live chat channel type SECRET_MARKER_6",
+            },
+          });
+          throw err;
+        },
+      }),
+    },
+  });
+  const sdkUploadDisabled = await sdkCall("live_upload_chat_attachment", {
+    community_handle: "acme",
+    roomId,
+    filename: "note.txt",
+    contentType: "text/plain",
+    contentBase64: Buffer.from("hello").toString("base64"),
+  });
+  assert.equal(sdkUploadDisabled.isError, true);
+  assert.match(sdkUploadDisabled.content[0].text, /attachment uploads are not enabled/);
+  assert.doesNotMatch(sdkUploadDisabled.content[0].text, /SECRET_MARKER_6/);
+});

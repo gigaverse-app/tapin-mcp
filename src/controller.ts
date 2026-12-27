@@ -106,15 +106,26 @@ export type LiveControllerFactory = (
   context: LiveControllerFactoryContext,
 ) => LiveControllerLike;
 
+export type ControllerRecoveryClass =
+  | "thread_replies_disabled"
+  | "nested_thread_reply"
+  | "uploads_disabled";
+
 export class ControllerHttpError extends Error {
   readonly status: number;
   readonly retryAfter: string | null;
+  readonly recoveryClass: ControllerRecoveryClass | null;
 
-  constructor(status: number, retryAfter: string | null) {
+  constructor(
+    status: number,
+    retryAfter: string | null,
+    recoveryClass: ControllerRecoveryClass | null = null,
+  ) {
     super("TapIn controller HTTP " + status);
     this.name = "ControllerHttpError";
     this.status = status;
     this.retryAfter = retryAfter;
+    this.recoveryClass = recoveryClass;
   }
 }
 
@@ -137,49 +148,41 @@ export class ControllerProtocolError extends Error {
   }
 }
 
+// Normalized (lowercase, underscores and hyphens stripped) secret/private key set.
+// Matches camelCase, snake_case, kebab-case, and mixed-case variants uniformly.
 const forbiddenResponseKeys = new Set([
   "controllercontext",
-  "controller_context",
   "token",
+  "authtoken",
+  "bearertoken",
+  "sessiontoken",
   "linktoken",
-  "link_token",
   "livekittoken",
-  "livekit_token",
   "chattoken",
-  "chat_token",
   "streamtoken",
-  "stream_token",
   "accesstoken",
-  "access_token",
   "refreshtoken",
-  "refresh_token",
   "idtoken",
-  "id_token",
   "apikey",
-  "api_key",
   "servicekey",
-  "service_key",
   "privatekey",
-  "private_key",
   "clientsecret",
-  "client_secret",
   "secret",
   "secretkey",
-  "secret_key",
   "signingkey",
-  "signing_key",
   "password",
   "authorization",
   "cookie",
-  "set-cookie",
+  "setcookie",
   "streamkey",
-  "stream_key",
   "rtmpkey",
-  "rtmp_key",
   "rtmpurl",
-  "rtmp_url",
   "jwt",
 ]);
+
+function normalizeResponseKey(key: string): string {
+  return key.toLowerCase().replace(/[_-]/g, "");
+}
 
 // INVARIANT: Live controller responses never expose controllerContext, media/chat tokens,
 // RTMP stream credentials, or private keys at ANY nesting depth (iterative traversal,
@@ -197,7 +200,7 @@ function hasForbiddenResponseField(root: unknown): boolean {
       continue;
     }
     for (const [key, nested] of Object.entries(current)) {
-      if (forbiddenResponseKeys.has(key.toLowerCase())) return true;
+      if (forbiddenResponseKeys.has(normalizeResponseKey(key))) return true;
       if (nested !== null && typeof nested === "object") stack.push(nested);
     }
   }
@@ -287,6 +290,141 @@ function validateExecuteResponse(
   return raw;
 }
 
+const maxErrorInspectBytes = 4096;
+
+// Classifies a bounded error payload into a closed recovery enum without ever returning
+// or echoing raw server response content to the MCP caller.
+function classifyRecoveryFromFields(
+  operation: string | undefined,
+  status: number,
+  fields: {
+    type?: string;
+    code?: string;
+    detail?: string;
+    message?: string;
+  },
+  operationArgs?: Record<string, unknown>,
+): ControllerRecoveryClass | null {
+  if (status !== 400 && status !== 403) return null;
+  const slug = `${fields.type ?? ""} ${fields.code ?? ""}`.toLowerCase();
+  const prose = `${fields.detail ?? ""} ${fields.message ?? ""}`.toLowerCase();
+
+  const isThreadOp =
+    operation === "get_thread_replies" ||
+    (operation === "send_chat" && operationArgs?.parentId !== undefined);
+  if (isThreadOp) {
+    if (
+      slug.includes("nested-thread") ||
+      slug.includes("nested_thread") ||
+      (prose.includes("nested") && prose.includes("thread")) ||
+      prose.includes("top-level message")
+    )
+      return "nested_thread_reply";
+    if (
+      slug.includes("thread-replies-disabled") ||
+      slug.includes("thread_replies_disabled") ||
+      slug.includes("replies-disabled") ||
+      slug.includes("replies_disabled") ||
+      ((prose.includes("thread") || prose.includes("repl")) &&
+        (prose.includes("disabled") ||
+          prose.includes("not enabled") ||
+          prose.includes("not supported")))
+    )
+      return "thread_replies_disabled";
+  }
+
+  if (operation === "upload_chat_attachment") {
+    if (
+      slug.includes("uploads-disabled") ||
+      slug.includes("uploads_disabled") ||
+      slug.includes("file-uploads-disabled") ||
+      slug.includes("file_uploads_disabled") ||
+      ((prose.includes("upload") ||
+        prose.includes("file") ||
+        prose.includes("attachment")) &&
+        (prose.includes("disabled") ||
+          prose.includes("not enabled") ||
+          prose.includes("not supported")))
+    )
+      return "uploads_disabled";
+  }
+
+  return null;
+}
+
+function recoveryHintText(
+  recoveryClass: ControllerRecoveryClass | null,
+  operation: string | undefined,
+): string | null {
+  if (recoveryClass === "thread_replies_disabled") {
+    return operation === "send_chat"
+      ? " Thread replies are not enabled for this live room. Retry with replyTo for a quoted reply (without parentId), or send a standard chat message."
+      : " Thread replies are not enabled for this live room.";
+  }
+  if (recoveryClass === "nested_thread_reply") {
+    return " Nested thread replies are not supported. Pass a top-level message ID as parentId.";
+  }
+  if (recoveryClass === "uploads_disabled") {
+    return " Chat attachment uploads are not enabled for this live room. Send a text message with live_send_chat instead.";
+  }
+  return null;
+}
+
+async function readSafeRecoveryClass(
+  response: Response,
+  operation: string | undefined,
+  operationArgs?: Record<string, unknown>,
+): Promise<ControllerRecoveryClass | null> {
+  if (response.status !== 400 && response.status !== 403) {
+    await response.body?.cancel();
+    return null;
+  }
+  const contentType = (response.headers.get("content-type") ?? "").toLowerCase();
+  if (!contentType.includes("json")) {
+    await response.body?.cancel();
+    return null;
+  }
+  const reader = response.body?.getReader();
+  if (!reader) return null;
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (total < maxErrorInspectBytes) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value) {
+        const remaining = maxErrorInspectBytes - total;
+        chunks.push(
+          value.byteLength > remaining ? value.subarray(0, remaining) : value,
+        );
+        total += Math.min(value.byteLength, remaining);
+      }
+    }
+  } catch {
+    return null;
+  } finally {
+    await reader.cancel().catch(() => undefined);
+  }
+  try {
+    const parsed: unknown = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+    if (!isPlainRecord(parsed)) return null;
+    return classifyRecoveryFromFields(
+      operation,
+      response.status,
+      {
+        type: typeof parsed.type === "string" ? parsed.type : undefined,
+        code: typeof parsed.code === "string" ? parsed.code : undefined,
+        detail: typeof parsed.detail === "string" ? parsed.detail : undefined,
+        message:
+          typeof parsed.message === "string" ? parsed.message : undefined,
+      },
+      operationArgs,
+    );
+  } catch {
+    return null;
+  }
+}
+
 const controllerStatusHints: Partial<Record<number, string>> = {
   401: " Check your connection and live host access.",
   403: " Check your live host permissions and access level.",
@@ -322,6 +460,10 @@ export function createHttpLiveController(
     body: Record<string, unknown> | undefined,
     signal?: AbortSignal,
     query?: Record<string, string>,
+    operationMeta?: {
+      operation?: string;
+      arguments?: Record<string, unknown>;
+    },
   ): Promise<unknown> {
     const url = new URL(endpoint);
     if (query) {
@@ -349,8 +491,12 @@ export function createHttpLiveController(
     });
     if (!response.ok) {
       const retryAfter = response.headers.get("retry-after");
-      await response.body?.cancel();
-      throw new ControllerHttpError(response.status, retryAfter);
+      const recoveryClass = await readSafeRecoveryClass(
+        response,
+        operationMeta?.operation,
+        operationMeta?.arguments,
+      );
+      throw new ControllerHttpError(response.status, retryAfter, recoveryClass);
     }
     return response.json();
   }
@@ -395,6 +541,8 @@ export function createHttpLiveController(
           arguments: args,
         },
         callOptions?.signal,
+        undefined,
+        { operation, arguments: args },
       );
       return validateExecuteResponse(
         raw,
@@ -413,13 +561,20 @@ function formatZodIssue(error: z.ZodError): string {
   return `Invalid input. ${path}: ${issue.message}`;
 }
 
-function mapControllerError(error: unknown): CallToolResult {
-  if (error instanceof ControllerHttpError)
+function mapControllerError(
+  error: unknown,
+  context?: { operation?: string; arguments?: Record<string, unknown> },
+): CallToolResult {
+  if (error instanceof ControllerHttpError) {
+    const recovery = recoveryHintText(error.recoveryClass, context?.operation);
     return httpStatusFailure(
       error.status,
       error.retryAfter,
-      controllerStatusHints,
+      recovery
+        ? { ...controllerStatusHints, [error.status]: recovery }
+        : controllerStatusHints,
     );
+  }
   if (error instanceof ControllerRoomMismatchError)
     return failure(
       "Live room mismatch: the active room no longer matches the requested roomId. Call live_get_controller to confirm the current room before retrying.",
@@ -449,7 +604,34 @@ function mapControllerError(error: unknown): CallToolResult {
     ) {
       const retry =
         typeof record.retryAfter === "string" ? record.retryAfter : null;
-      return httpStatusFailure(record.status, retry, controllerStatusHints);
+      const details = isPlainRecord(record.details) ? record.details : null;
+      const recoveryClass = classifyRecoveryFromFields(
+        context?.operation,
+        record.status,
+        {
+          type:
+            typeof details?.type === "string" ? details.type : undefined,
+          code:
+            typeof record.serverCode === "string"
+              ? record.serverCode
+              : typeof details?.code === "string"
+                ? details.code
+                : undefined,
+          detail:
+            typeof details?.detail === "string" ? details.detail : undefined,
+          message:
+            typeof record.message === "string" ? record.message : undefined,
+        },
+        context?.arguments,
+      );
+      const recovery = recoveryHintText(recoveryClass, context?.operation);
+      return httpStatusFailure(
+        record.status,
+        retry,
+        recovery
+          ? { ...controllerStatusHints, [record.status]: recovery }
+          : controllerStatusHints,
+      );
     }
   }
   return failure(
@@ -651,7 +833,10 @@ export function createControllerTools(
             content: [{ type: "text", text: JSON.stringify(result) }],
           };
         } catch (error) {
-          return mapControllerError(error);
+          return mapControllerError(error, {
+            operation: spec.operation,
+            arguments: operationArgs,
+          });
         }
       },
     });
