@@ -16,47 +16,38 @@ export const communityHandleSchema = z
   )
   .describe("Community handle that owns the live session.");
 
-export const roomIdSchema = z
-  .string()
-  .min(1)
-  .max(128)
-  .regex(/^\S+$/, "Must be a non-empty room ID without whitespace.")
-  .describe("Exact active live room ID (Room.uid) returned by live_get_controller.");
-
-// INVARIANT: Path-interpolated IDs (widgetId, messageId, promotionId, rtmpSettingId,
-// guidelineId) reject slashes, query/fragment delimiters, whitespace, control chars,
-// and ".." traversal segments before reaching any upstream API call.
-function safePathIdSchema(maxLength: number, label: string) {
+// INVARIANT: Path-interpolated IDs (roomId, widgetId, messageId, promotionId,
+// rtmpSettingId, guidelineId, participantId, mentionedUserIds) reject slashes,
+// query/fragment delimiters, whitespace, control chars, and ".." traversal
+// segments before reaching any upstream API call.
+function safeIdentifierSchema(maxLength: number, label: string, pattern: RegExp) {
   return z
     .string()
     .min(1)
     .max(maxLength)
     .regex(
-      /^[A-Za-z0-9_.:-]+$/,
+      pattern,
       `Must be a valid ${label} without path separators, query characters, or whitespace.`,
     )
     .refine(
       (v) => !v.includes(".."),
       `Must not contain path traversal segments in ${label}.`,
     );
+}
+
+function safePathIdSchema(maxLength: number, label: string) {
+  return safeIdentifierSchema(maxLength, label, /^[A-Za-z0-9_.:-]+$/);
 }
 
 // Mirrors server-side user/participant identifier safety (permits '@' while blocking
 // path/query injection, whitespace, control characters, and ".." traversal).
 function safeUserIdSchema(maxLength: number, label: string) {
-  return z
-    .string()
-    .min(1)
-    .max(maxLength)
-    .regex(
-      /^[A-Za-z0-9_.:@-]+$/,
-      `Must be a valid ${label} without path separators, query characters, or whitespace.`,
-    )
-    .refine(
-      (v) => !v.includes(".."),
-      `Must not contain path traversal segments in ${label}.`,
-    );
+  return safeIdentifierSchema(maxLength, label, /^[A-Za-z0-9_.:@-]+$/);
 }
+
+export const roomIdSchema = safePathIdSchema(128, "roomId").describe(
+  "Exact active live room ID (Room.uid) returned by live_get_controller.",
+);
 
 const participantIdSchema = safeUserIdSchema(255, "participantId");
 const mentionedUserIdSchema = safeUserIdSchema(128, "userId");

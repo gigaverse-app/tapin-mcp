@@ -1477,9 +1477,29 @@ test("blocks path/query/fragment traversal IDs across widgets, showcase, RTMP, p
     "id#frag",
     "..",
     "bad id",
+    "id\x07ctrl",
   ];
 
   for (const badId of badIds) {
+    const stateRes = await call("live_get_controller", {
+      community_handle: "acme",
+      roomId: badId,
+    });
+    assert.equal(
+      stateRes.isError,
+      true,
+      `live_get_controller must reject unsafe roomId ${JSON.stringify(badId)}`,
+    );
+    const badRoomRes = await call("live_pin_widget", {
+      community_handle: "acme",
+      roomId: badId,
+      widgetId: "w1",
+    });
+    assert.equal(
+      badRoomRes.isError,
+      true,
+      `live_pin_widget must reject unsafe roomId ${JSON.stringify(badId)}`,
+    );
     const vectors = [
       ["live_pin_widget", { widgetId: badId }],
       ["live_unpin_widget", { widgetId: badId }],
@@ -1645,7 +1665,61 @@ test("provides named recovery hints for disabled threads and uploads without lea
   assert.match(uploadDisabled.content[0].text, /live_send_chat/);
   assert.doesNotMatch(uploadDisabled.content[0].text, /SECRET_MARKER_4/);
 
-  // 5. send_chat WITHOUT parentId returning 400 does NOT emit thread recovery hint or leak body
+  // 5. upload_chat_attachment 400 for unsupported file type must NOT falsely report uploads_disabled
+  nextResponse = () =>
+    new Response(
+      JSON.stringify({
+        detail: "File type .exe is not supported SECRET_MARKER_7",
+      }),
+      { status: 400, headers: { "content-type": "application/problem+json" } },
+    );
+  const badFileType = await call("live_upload_chat_attachment", {
+    community_handle: "acme",
+    roomId,
+    filename: "note.txt",
+    contentType: "text/plain",
+    contentBase64: Buffer.from("hello").toString("base64"),
+  });
+  assert.equal(badFileType.isError, true);
+  assert.doesNotMatch(
+    badFileType.content[0].text,
+    /attachment uploads are not enabled|SECRET_MARKER_7/,
+  );
+
+  // 6. Non-recovery operation 400 immediately cancels body without reading any bytes
+  let nonRecoveryBodyRead = false;
+  let nonRecoveryBodyCancelled = false;
+  nextResponse = () =>
+    new Response(
+      new ReadableStream(
+        {
+          pull(controller) {
+            nonRecoveryBodyRead = true;
+            controller.enqueue(
+              new TextEncoder().encode(
+                JSON.stringify({ detail: "SECRET_MARKER_8" }),
+              ),
+            );
+            controller.close();
+          },
+          cancel() {
+            nonRecoveryBodyCancelled = true;
+          },
+        },
+        { highWaterMark: 0 },
+      ),
+      { status: 400, headers: { "content-type": "application/problem+json" } },
+    );
+  const nonRecovery400 = await call("live_list_rtmp_settings", {
+    community_handle: "acme",
+    roomId,
+  });
+  assert.equal(nonRecovery400.isError, true);
+  assert.equal(nonRecoveryBodyRead, false);
+  assert.equal(nonRecoveryBodyCancelled, true);
+  assert.doesNotMatch(nonRecovery400.content[0].text, /SECRET_MARKER_8/);
+
+  // 7. send_chat WITHOUT parentId returning 400 does NOT emit thread recovery hint or leak body
   nextResponse = () =>
     new Response(
       JSON.stringify({

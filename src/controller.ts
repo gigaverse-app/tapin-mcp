@@ -292,8 +292,20 @@ function validateExecuteResponse(
 
 const maxErrorInspectBytes = 4096;
 
-// Classifies a bounded error payload into a closed recovery enum without ever returning
-// or echoing raw server response content to the MCP caller.
+function isRecoveryEligibleOperation(
+  operation: string | undefined,
+  operationArgs?: Record<string, unknown>,
+): boolean {
+  return (
+    operation === "get_thread_replies" ||
+    operation === "upload_chat_attachment" ||
+    (operation === "send_chat" && operationArgs?.parentId !== undefined)
+  );
+}
+
+// INVARIANT: Error recovery classification reads at most 4 KiB of JSON ONLY for
+// recovery-eligible 400/403 responses, maps to a closed static enum, and NEVER
+// echoes raw server error text to MCP callers.
 function classifyRecoveryFromFields(
   operation: string | undefined,
   status: number,
@@ -339,9 +351,7 @@ function classifyRecoveryFromFields(
       slug.includes("uploads_disabled") ||
       slug.includes("file-uploads-disabled") ||
       slug.includes("file_uploads_disabled") ||
-      ((prose.includes("upload") ||
-        prose.includes("file") ||
-        prose.includes("attachment")) &&
+      (prose.includes("upload") &&
         (prose.includes("disabled") ||
           prose.includes("not enabled") ||
           prose.includes("not supported")))
@@ -375,7 +385,10 @@ async function readSafeRecoveryClass(
   operation: string | undefined,
   operationArgs?: Record<string, unknown>,
 ): Promise<ControllerRecoveryClass | null> {
-  if (response.status !== 400 && response.status !== 403) {
+  if (
+    (response.status !== 400 && response.status !== 403) ||
+    !isRecoveryEligibleOperation(operation, operationArgs)
+  ) {
     await response.body?.cancel();
     return null;
   }
