@@ -2,6 +2,10 @@ import type { Tool, CallToolResult } from "@modelcontextprotocol/server";
 import { randomUUID } from "node:crypto";
 import { createRequire } from "node:module";
 import type { ValidateFunction } from "ajv";
+import type {
+  ControllerOperationName,
+  LiveControllerFactory,
+} from "./controller.js";
 import { maxPictureBytes } from "./pictures.js";
 
 const validators = createRequire(import.meta.url)("./validators.cjs") as Record<
@@ -20,6 +24,10 @@ export type Options = {
   fetch?: typeof globalThis.fetch;
   // Let upload tools read image files from this computer. Never enable it for remote callers.
   localFiles?: boolean;
+  // Optional external live-controller adapter factory (e.g. an injected SDK controller).
+  liveController?: LiveControllerFactory;
+  // Optional subset of live controller operations to expose (must be in the static allowlist).
+  controllerOperations?: readonly ControllerOperationName[];
 };
 export type Binding = {
   tool: Tool;
@@ -31,6 +39,20 @@ export type Binding = {
 };
 export function failure(text: string): CallToolResult {
   return { isError: true, content: [{ type: "text", text }] };
+}
+export function httpStatusFailure(
+  status: number,
+  retryAfter: string | null,
+  statusHints?: Partial<Record<number, string>>,
+): CallToolResult {
+  const hint =
+    status === 429 && retryAfter && /^\d+$/.test(retryAfter)
+      ? " Retry after " + retryAfter + " seconds."
+      : statusHints?.[status] ??
+        ([401, 403].includes(status)
+          ? " Check your connection and community access."
+          : "");
+  return failure("TapIn returned HTTP " + status + "." + hint);
 }
 function imageForm(picture: unknown) {
   if (typeof picture !== "string") return;
@@ -120,14 +142,8 @@ export async function invoke(
     });
     if (!response.ok) {
       const retry = response.headers.get("retry-after");
-      const hint =
-        response.status === 429 && retry && /^\d+$/.test(retry)
-          ? " Retry after " + retry + " seconds."
-          : [401, 403].includes(response.status)
-            ? " Check your connection and community access."
-            : "";
       await response.body?.cancel();
-      return failure("TapIn returned HTTP " + response.status + "." + hint);
+      return httpStatusFailure(response.status, retry);
     }
     if (result === "empty" && response.status === 204)
       return { content: [{ type: "text", text: "Completed." }] };

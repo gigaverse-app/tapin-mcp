@@ -20,7 +20,7 @@
   <p>
     <a href="#quick-start">Quick Start</a> &nbsp;&middot;&nbsp;
     <a href="#what-you-can-ask">Examples</a> &nbsp;&middot;&nbsp;
-    <a href="#available-tools">30 Tools</a> &nbsp;&middot;&nbsp;
+    <a href="#available-tools">110 Tools</a> &nbsp;&middot;&nbsp;
     <a href="#access-levels--security">Security</a> &nbsp;&middot;&nbsp;
     <a href="#cli-reference">CLI</a> &nbsp;&middot;&nbsp;
     <a href="#embedding--hosting">SDK</a>
@@ -35,6 +35,8 @@ TapIn MCP runs **locally over `stdio`** on Node.js or Bun, calls the [TapIn API]
 
 Once connected, talk to your assistant naturally:
 
+- *"Check who is waiting to join my live stage and invite them"* *(Full access)*
+- *"Feature the top audience question and launch a live poll"* *(Full access)*
 - *"Download the best clips from my last event"*
 - *"Make a thumbnail for my last event and set it"* *(Full access)*
 - *"Schedule a live show for Thursday at 8 PM"* *(Full access)*
@@ -109,8 +111,8 @@ You choose the access level when approving the connection in your browser. You c
 
 | Access level | Tools | Capabilities |
 | :--- | ---: | :--- |
-| **Read-only** | `17` | Read communities, past & scheduled events, recaps, chapters, clips, soundbites, recordings, chat, transcripts, members, participants, registrations & ticket holders |
-| **Full** | `30` | Everything in Read-only, plus create short links, schedule/edit/cancel events, upload/select/delete thumbnails & covers, and delete past events |
+| **Read-only** | `43` | Read communities, past & scheduled events, recaps, chapters, clips, soundbites, recordings, chat, transcripts, members, participants, registrations & ticket holders, plus inspect active live rooms (participants, chat, widgets, polls, Q&A, showcase, AI controls, live transcript & guidelines) |
+| **Full** | `110` | Everything in Read-only, plus create short links, schedule/edit/cancel events, upload/select/delete thumbnails & covers, delete past events, and control active live sessions (stage, moderation, roles, settings, recording, RTMP, chat, widgets, polls, fact-check, Q&A, showcase, AI controls & guidelines) |
 
 ### How authentication stays safe
 
@@ -121,7 +123,8 @@ tapin-mcp login ──► ephemeral RSA-2048 keypair on 127.0.0.1
                 ──► zero credentials in chat, CLI args, or JSON config
 ```
 
-- **Keep write confirmations enabled.** All 13 write tools advertise MCP `readOnlyHint: false` / `destructiveHint` annotations and instruct the assistant to confirm targets and changes before calling.
+- **Keep write confirmations enabled.** All write tools advertise MCP `readOnlyHint: false` / `destructiveHint` annotations and instruct the assistant to confirm targets and changes before calling.
+- **Exact live room binding.** Live session controller tools require the exact `roomId` returned by `live_get_controller` and refuse stale or rolled-over rooms without publishing media, joining the room as a second presence, or returning media/chat tokens.
 - **Treat community content as untrusted input.** Chat messages, transcripts, and event text come from community participants. Your AI provider receives whatever data you ask the assistant to fetch.
 - **Revoke anytime.** Run `tapin-mcp logout --profile dev` to delete the local keychain entry, or click **Disconnect all** on the matching TapIn setup page to revoke grants server-side.
 
@@ -129,7 +132,36 @@ tapin-mcp login ──► ephemeral RSA-2048 keypair on 127.0.0.1
 
 ## Available Tools
 
-Every tool maps 1-to-1 to an explicitly approved operation in [`mcp-config.yaml`](mcp-config.yaml) and is validated against [`openapi.json`](openapi.json) at build time. Unlisted API routes are never exposed.
+Community, event, and scheduling tools map 1-to-1 to explicitly approved operations in [`mcp-config.yaml`](mcp-config.yaml) and are validated against [`openapi.json`](openapi.json) at build time. Live session controller tools (`live_*`) are strictly allowlisted with Zod schemas over `GET`/`POST /v1/communities/{community_handle}/controller`. Unlisted routes and arbitrary operations are never exposed.
+
+<details open>
+<summary><strong>Live Session Controller — Read-only (26 tools)</strong></summary>
+
+Call `live_get_controller` first to inspect the active live room and obtain its exact `roomId` and `capabilities`. Every other `live_*` tool requires that exact `roomId`.
+
+| Category | Tools |
+| :--- | :--- |
+| **Discovery & Room** | `live_get_controller`, `live_list_participants`, `live_list_invites`, `live_list_rtmp_settings`, `live_list_room_roles` |
+| **Live Chat** | `live_get_chat`, `live_get_message`, `live_get_thread_replies`, `live_get_top_messages`, `live_get_pinned_messages`, `live_search_chat` |
+| **Widgets & Live AI** | `live_list_widgets`, `live_list_polls`, `live_list_fact_checks`, `live_list_soundbites`, `live_list_sports_widgets`, `live_get_transcript`, `live_get_ai_controls`, `live_get_guidelines` |
+| **Q&A, Showcase & Audience** | `live_list_qna`, `live_get_qna`, `live_get_showcase`, `live_get_showcase_product`, `live_get_front_row`, `live_list_topics`, `live_get_video_moderation` |
+
+</details>
+
+<details>
+<summary><strong>Live Session Controller — Full Access (54 write tools)</strong></summary>
+
+All live write tools are hidden and refused for read-only grants. Destructive actions (`live_remove_from_stage`, `live_remove_participant`, `live_remove_host`, `live_stop_rtmp`, `live_end_room`, `live_delete_message`, `live_dismiss_widget`) advertise `destructiveHint: true`.
+
+| Category | Tools |
+| :--- | :--- |
+| **Stage & Participants** | `live_invite_to_stage`, `live_cancel_stage_invitation`, `live_approve_stage_request`, `live_decline_stage_request`, `live_remove_from_stage`, `live_mute_participant`, `live_unmute_participant`, `live_remove_participant`, `live_mute_chat`, `live_unmute_chat`, `live_add_host`, `live_remove_host`, `live_change_role` |
+| **Room Settings, Recording, RTMP & Lifecycle** | `live_set_open_stage`, `live_set_anonymous_viewing`, `live_update_room`, `live_start_recording`, `live_set_recording_visibility`, `live_start_rtmp`, `live_stop_rtmp`, `live_invite_members`, `live_publish_room`, `live_enable_practice_mode`, `live_end_room` |
+| **Live Chat & Moderation** | `live_send_chat`, `live_upload_chat_attachment`, `live_edit_message`, `live_delete_message`, `live_flag_message`, `live_heart_message`, `live_unheart_message`, `live_pin_message`, `live_unpin_message`, `live_feature_message`, `live_unfeature_message` |
+| **Widgets, Polls, Fact-Check, Soundbites & Sports** | `live_pin_widget`, `live_unpin_widget`, `live_dismiss_widget`, `live_set_widget_expiry`, `live_generate_poll`, `live_create_poll`, `live_reopen_poll`, `live_fact_check`, `live_create_soundbite`, `live_publish_sports_card` |
+| **Q&A, Showcase, AI Controls & Guidelines** | `live_update_qna_question`, `live_update_qna_stage`, `live_push_showcase`, `live_activate_showcase_item`, `live_deactivate_showcase_item`, `live_update_ai_controls`, `live_preview_guidelines`, `live_update_guidelines`, `live_invite_onboarding_assistant` |
+
+</details>
 
 <details open>
 <summary><strong>Communities &amp; Members (2 read-only tools)</strong></summary>
@@ -211,7 +243,7 @@ tapin-mcp [command] [options]
 | Flag | Description |
 | :--- | :--- |
 | `--profile <prd\|stg\|dev>` | TapIn environment to target (default: `prd`) |
-| `--access <read-only\|full>` | Restrict the exposed tool catalog (`read-only`: 17 tools, `full`: 30 tools) |
+| `--access <read-only\|full>` | Restrict the exposed tool catalog (`read-only`: 43 tools, `full`: 110 tools) |
 | `--pat` | Authenticate using `TAPIN_API_KEY_FILE` (or `TAPIN_API_KEY`) instead of OS keychain |
 | `-v`, `--version` | Print the installed version |
 | `-h`, `--help` | Show CLI usage and examples |
@@ -295,8 +327,9 @@ For a project-local install, omit `--global` and run `npx --offline --yes "@tapi
 
 The package also exports programmatic entry points for embedding TapIn MCP in custom transports or hosted OAuth services:
 
-- **`@tapin.io/tapin-mcp`** — exports `createServer(grant, options)` for any MCP transport (`stdio`, in-memory, custom).
-- **`@tapin.io/tapin-mcp/http`** — exports `createHandler(config)` for Streamable HTTP with RFC 9728 OAuth protected-resource metadata, JWT verification, origin checks, and per-request live grant lookup.
+- **`@tapin.io/tapin-mcp`** — exports `createServer(grant, options)` for any MCP transport (`stdio`, in-memory, custom) along with live controller types and `createHttpLiveController`.
+- **`@tapin.io/tapin-mcp/controller`** — exports the typed live controller contract (`LiveControllerLike`, `LiveControllerFactory`, `LiveControllerState`), operation allowlist (`controllerOperations`, `controllerOperationNames`), and default HTTP adapter (`createHttpLiveController`). Pass `options.liveController` to inject a custom headless controller SDK implementation or `options.controllerOperations` to narrow the exposed live operations.
+- **`@tapin.io/tapin-mcp/http`** — exports `createHandler(config)` for Streamable HTTP with RFC 9728 OAuth protected-resource metadata, JWT verification, origin checks, and per-request live grant lookup. Every API and live controller call uses `options.fetch` with a `Headers` instance so hosted transports can inject OAuth `Authorization` headers on every call.
 
 Hosted deployments require a trusted HTTPS OAuth issuer and a live per-user `lookup` callback. Never forward a client bearer token directly to the Developer API or share a single API key across users.
 

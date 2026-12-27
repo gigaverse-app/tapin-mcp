@@ -1,0 +1,805 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  Client,
+  InMemoryTransport,
+  StreamableHTTPClientTransport,
+} from "@modelcontextprotocol/client";
+import { generateKeyPair, SignJWT } from "jose";
+import {
+  controllerOperations,
+  createServer,
+} from "../dist/index.js";
+import { createHandler } from "../dist/http.js";
+
+const roomId = "uid_live_42";
+const baseState = {
+  roomId,
+  communityHandle: "acme",
+  capabilities: [
+    "list_participants",
+    "invite_to_stage",
+    "remove_from_stage",
+    "get_chat",
+    "heart_message",
+    "feature_message",
+    "list_widgets",
+    "generate_poll",
+    "pin_widget",
+    "dismiss_widget",
+  ],
+  participants: [
+    {
+      id: "host_1",
+      username: "creator",
+      role: "host",
+      streamRole: "host",
+      placement: "stage",
+      media: { audio: true, video: true },
+      stageAccessStatus: "on_stage",
+      onStage: true,
+    },
+    {
+      id: "viewer_2",
+      username: "audience_user",
+      role: "viewer",
+      streamRole: "viewer",
+      placement: "audience",
+      media: { audio: false, video: false },
+      stageAccessStatus: "none",
+      onStage: false,
+    },
+  ],
+  room: {
+    roomId,
+    title: "Friday Live",
+    openStageMode: false,
+  },
+};
+
+async function connect(t, { access = "full", respond, options = {} } = {}) {
+  const calls = [];
+  const [local, remote] = InMemoryTransport.createLinkedPair();
+  const server = createServer(
+    { access, apiKey: "fake-key" },
+    {
+      ...options,
+      fetch:
+        options.fetch ??
+        (async (url, init) => {
+          assert.ok(
+            init.headers instanceof Headers,
+            "fetch init.headers must be a Headers instance",
+          );
+          assert.equal(init.redirect, "error");
+          const req = new Request(url, init);
+          calls.push(req.clone());
+          return respond ? respond(req) : Response.json(baseState);
+        }),
+    },
+  );
+  const client = new Client({ name: "controller-test", version: "1" });
+  await server.connect(remote);
+  await client.connect(local);
+  t.after(async () => {
+    await client.close();
+    await server.close();
+  });
+  return {
+    calls,
+    client,
+    call: (name, args = {}) => client.callTool({ name, arguments: args }),
+  };
+}
+
+function nestDeep(depth, leaf) {
+  let current = leaf;
+  for (let i = 0; i < depth; i++) current = { level: i, child: current };
+  return current;
+}
+
+test("shared creator live workflow works end-to-end via real MCP calls with exact roomId", async (t) => {
+  const { call, calls } = await connect(t, {
+    respond: async (req) => {
+      if (req.method === "GET") return Response.json(baseState);
+      const body = await req.json();
+      return Response.json({
+        roomId: body.roomId,
+        communityHandle: "acme",
+        operation: body.operation,
+        result: { echoed: body.arguments },
+      });
+    },
+  });
+
+  // 1. Discover exact roomId, capabilities, nested room and participant fields
+  const stateResult = await call("live_get_controller", {
+    community_handle: "acme",
+  });
+  assert.ok(!stateResult.isError);
+  assert.equal(stateResult.structuredContent.roomId, roomId);
+  assert.equal(stateResult.structuredContent.participants[1].streamRole, "viewer");
+  assert.equal(stateResult.structuredContent.room.title, "Friday Live");
+  assert.equal(calls[0].method, "GET");
+  assert.equal(calls[0].url, "https://api.tapin.io/v1/communities/acme/controller");
+
+  // 2. Pin roomId on GET sends ?roomId= query param
+  const pinnedState = await call("live_get_controller", {
+    community_handle: "acme",
+    roomId,
+  });
+  assert.ok(!pinnedState.isError);
+  assert.equal(
+    calls[1].url,
+    "https://api.tapin.io/v1/communities/acme/controller?roomId=" + roomId,
+  );
+
+  // 3. Run the shared cross-slice creator actions
+  const sequence = [
+    ["live_invite_to_stage", { participantId: "viewer_2" }, "invite_to_stage"],
+    ["live_remove_from_stage", { participantId: "viewer_2" }, "remove_from_stage"],
+    ["live_heart_message", { messageId: "msg_1" }, "heart_message"],
+    ["live_feature_message", { messageId: "msg_1", durationSeconds: 20 }, "feature_message"],
+    ["live_generate_poll", {}, "generate_poll"],
+    ["live_pin_widget", { widgetId: "wid_1" }, "pin_widget"],
+    ["live_dismiss_widget", { widgetId: "wid_1" }, "dismiss_widget"],
+  ];
+
+  for (const [toolName, opArgs, expectedOp] of sequence) {
+    const result = await call(toolName, {
+      community_handle: "acme",
+      roomId,
+      ...opArgs,
+    });
+    assert.ok(!result.isError, toolName + " failed: " + JSON.stringify(result));
+    const req = calls.at(-1);
+    assert.equal(req.method, "POST");
+    assert.equal(req.url, "https://api.tapin.io/v1/communities/acme/controller");
+    assert.deepEqual(await req.json(), {
+      roomId,
+      operation: expectedOp,
+      arguments: opArgs,
+    });
+    assert.deepEqual(result.structuredContent.result, { echoed: opArgs });
+  }
+});
+
+test("read-only grants expose only read live tools and deny all 54 live write tools without network calls", async (t) => {
+  const { client, call, calls } = await connect(t, { access: "read-only" });
+  const { tools } = await client.listTools();
+  const liveTools = tools.filter((tool) => tool.name.startsWith("live_"));
+  const expectedReadCount =
+    1 + controllerOperations.filter((op) => op.access === "read").length;
+  assert.equal(liveTools.length, expectedReadCount);
+  assert.ok(liveTools.every((tool) => tool.annotations.readOnlyHint === true));
+  assert.ok(liveTools.every((tool) => tool.annotations.destructiveHint === false));
+
+  for (const writeSpec of controllerOperations.filter(
+    (op) => op.access === "full",
+  )) {
+    assert.ok(
+      !liveTools.some((tool) => tool.name === writeSpec.toolName),
+      "Write tool leaked in read-only list: " + writeSpec.toolName,
+    );
+    const result = await call(writeSpec.toolName, {
+      community_handle: "acme",
+      roomId,
+    });
+    assert.equal(result.isError, true, writeSpec.toolName);
+  }
+  assert.equal(calls.length, 0);
+});
+
+test("rejects missing/stale roomId, room rollover, missing POST roomId/communityHandle, and cross-community echo", async (t) => {
+  let nextResponse = () => Response.json(baseState);
+  const { call, calls } = await connect(t, {
+    respond: () => nextResponse(),
+  });
+
+  // Missing roomId on POST tool -> rejected before fetch
+  assert.equal(
+    (
+      await call("live_invite_to_stage", {
+        community_handle: "acme",
+        participantId: "viewer_2",
+      })
+    ).isError,
+    true,
+  );
+  // Unknown extra fields rejected (strict Zod)
+  assert.equal(
+    (
+      await call("live_invite_to_stage", {
+        community_handle: "acme",
+        roomId,
+        participantId: "viewer_2",
+        actor: "spoofed",
+      })
+    ).isError,
+    true,
+  );
+  assert.equal(calls.length, 0);
+
+  // GET with expected roomId refuses replacement room rollover
+  nextResponse = () => Response.json({ ...baseState, roomId: "uid_replacement_99" });
+  const rolloverGet = await call("live_get_controller", {
+    community_handle: "acme",
+    roomId,
+  });
+  assert.equal(rolloverGet.isError, true);
+  assert.match(rolloverGet.content[0].text, /mismatch/i);
+
+  // POST response missing roomId -> fails closed
+  nextResponse = () =>
+    Response.json({
+      communityHandle: "acme",
+      operation: "invite_to_stage",
+      result: {},
+    });
+  const missingRoomPost = await call("live_invite_to_stage", {
+    community_handle: "acme",
+    roomId,
+    participantId: "viewer_2",
+  });
+  assert.equal(missingRoomPost.isError, true);
+  assert.match(missingRoomPost.content[0].text, /missing required roomId/i);
+
+  // POST response missing communityHandle -> fails closed
+  nextResponse = () =>
+    Response.json({
+      roomId,
+      operation: "invite_to_stage",
+      result: {},
+    });
+  const missingCommunityPost = await call("live_invite_to_stage", {
+    community_handle: "acme",
+    roomId,
+    participantId: "viewer_2",
+  });
+  assert.equal(missingCommunityPost.isError, true);
+  assert.match(missingCommunityPost.content[0].text, /missing required roomId/i);
+
+  // POST response echoing different roomId -> fails closed
+  nextResponse = () =>
+    Response.json({
+      roomId: "uid_other",
+      communityHandle: "acme",
+      operation: "invite_to_stage",
+      result: {},
+    });
+  const mismatchPost = await call("live_invite_to_stage", {
+    community_handle: "acme",
+    roomId,
+    participantId: "viewer_2",
+  });
+  assert.equal(mismatchPost.isError, true);
+  assert.match(mismatchPost.content[0].text, /mismatch/i);
+
+  // POST response echoing different communityHandle -> fails closed
+  nextResponse = () =>
+    Response.json({
+      roomId,
+      communityHandle: "other_community",
+      operation: "invite_to_stage",
+      result: {},
+    });
+  const mismatchCommunity = await call("live_invite_to_stage", {
+    community_handle: "acme",
+    roomId,
+    participantId: "viewer_2",
+  });
+  assert.equal(mismatchCommunity.isError, true);
+  assert.match(mismatchCommunity.content[0].text, /community handle/i);
+
+  // Server 409 conflict surfaces actionable room-check hint without leaking body
+  nextResponse = () =>
+    new Response(JSON.stringify({ detail: "secret-internal-detail" }), {
+      status: 409,
+    });
+  const conflict = await call("live_invite_to_stage", {
+    community_handle: "acme",
+    roomId,
+    participantId: "viewer_2",
+  });
+  assert.equal(conflict.isError, true);
+  assert.match(conflict.content[0].text, /409/);
+  assert.match(conflict.content[0].text, /live_get_controller/);
+  assert.doesNotMatch(conflict.content[0].text, /secret-internal-detail/);
+});
+
+test("rejects controllerContext and nested private/token keys at depth > 12 on both GET and POST", async (t) => {
+  const forbiddenPayloads = [
+    { ...baseState, controllerContext: { internal: true } },
+    { ...baseState, controllerContext: null },
+    { ...baseState, room: nestDeep(20, { controllerContext: { channel: "x" } }) },
+    { ...baseState, room: nestDeep(25, { livekitToken: "lk_secret" }) },
+    { ...baseState, room: nestDeep(18, { privateKey: "pem-data" }) },
+    { ...baseState, room: nestDeep(16, { rtmpKey: "rtmp-secret" }) },
+  ];
+
+  let payload = baseState;
+  const { call } = await connect(t, {
+    respond: () => Response.json(payload),
+  });
+
+  for (const candidate of forbiddenPayloads) {
+    payload = candidate;
+    const res = await call("live_get_controller", {
+      community_handle: "acme",
+    });
+    assert.equal(res.isError, true);
+    assert.match(res.content[0].text, /forbidden/i);
+    assert.doesNotMatch(JSON.stringify(res), /lk_secret|pem-data|rtmp-secret/);
+  }
+
+  // Also check deeply nested private key in POST result (>12 levels deep)
+  payload = {
+    roomId,
+    communityHandle: "acme",
+    operation: "list_rtmp_settings",
+    result: nestDeep(22, { streamKey: "secret-stream-key" }),
+  };
+  const postRes = await call("live_list_rtmp_settings", {
+    community_handle: "acme",
+    roomId,
+  });
+  assert.equal(postRes.isError, true);
+  assert.match(postRes.content[0].text, /forbidden/i);
+  assert.doesNotMatch(JSON.stringify(postRes), /secret-stream-key/);
+});
+
+test("blocks slash/bang chat commands, untrusted attachment URLs, bad base64, and sports card URLs", async (t) => {
+  const { call, calls } = await connect(t);
+
+  for (const text of ["/poll hi", "!factcheck", "  /kick u", "\u00b7!promo", "   "]) {
+    assert.equal(
+      (
+        await call("live_send_chat", {
+          community_handle: "acme",
+          roomId,
+          text,
+        })
+      ).isError,
+      true,
+      "send_chat should reject: " + JSON.stringify(text),
+    );
+    assert.equal(
+      (
+        await call("live_edit_message", {
+          community_handle: "acme",
+          roomId,
+          messageId: "m1",
+          text,
+        })
+      ).isError,
+      true,
+      "edit_message should reject: " + JSON.stringify(text),
+    );
+  }
+
+  // Untrusted attachment URL
+  assert.equal(
+    (
+      await call("live_send_chat", {
+        community_handle: "acme",
+        roomId,
+        attachments: [
+          { type: "image", imageUrl: "https://evil.example/a.png" },
+        ],
+      })
+    ).isError,
+    true,
+  );
+  // Invalid base64 upload
+  assert.equal(
+    (
+      await call("live_upload_chat_attachment", {
+        community_handle: "acme",
+        roomId,
+        filename: "pic.png",
+        contentType: "image/png",
+        contentBase64: "not-base64!!!",
+      })
+    ).isError,
+    true,
+  );
+  // Sports card with caller-supplied URL
+  assert.equal(
+    (
+      await call("live_publish_sports_card", {
+        community_handle: "acme",
+        roomId,
+        view: "game",
+        leagueCode: "NBA",
+        leagueName: "NBA",
+        subjectId: "g1",
+        headline: { subject: "LAL", value: "102-98" },
+        title: "Score",
+        scope: "Q4",
+        entities: [{ name: "LAL", logoUrl: "https://evil.example/logo.png" }],
+      })
+    ).isError,
+    true,
+  );
+  // Duplicate poll options
+  assert.equal(
+    (
+      await call("live_create_poll", {
+        community_handle: "acme",
+        roomId,
+        question: "Pick one",
+        options: ["Yes", "yes"],
+      })
+    ).isError,
+    true,
+  );
+
+  assert.equal(calls.length, 0);
+});
+
+test("hosted fetch wrapper overriding Authorization header via init.headers.set works on every controller call", async (t) => {
+  const seenAuth = [];
+  const toolStatuses = [];
+  let nextStatus = 200;
+
+  // Mirrors a hosted OAuth MCP server fetch wrapper overriding Authorization via Headers.set
+  const hostedFetch = async (url, init) => {
+    init.headers.set("Authorization", "Bearer oauth-assistant-token");
+    seenAuth.push([init.method, new URL(url).pathname, init.headers.get("authorization")]);
+    toolStatuses.push(nextStatus);
+    if (nextStatus !== 200) return new Response(null, { status: nextStatus });
+    if (init.method === "GET") return Response.json(baseState);
+    const body = JSON.parse(init.body);
+    return Response.json({
+      roomId: body.roomId,
+      communityHandle: "acme",
+      operation: body.operation,
+      result: { ok: true },
+    });
+  };
+
+  const { call } = await connect(t, {
+    options: { profile: "dev", localFiles: false, fetch: hostedFetch },
+  });
+
+  assert.ok(!(await call("live_get_controller", { community_handle: "acme" })).isError);
+  assert.ok(
+    !(
+      await call("live_list_participants", {
+        community_handle: "acme",
+        roomId,
+      })
+    ).isError,
+  );
+  assert.ok(
+    !(
+      await call("live_invite_to_stage", {
+        community_handle: "acme",
+        roomId,
+        participantId: "viewer_2",
+      })
+    ).isError,
+  );
+
+  nextStatus = 401;
+  const expired = await call("live_get_chat", {
+    community_handle: "acme",
+    roomId,
+  });
+  assert.equal(expired.isError, true);
+
+  assert.deepEqual(seenAuth, [
+    ["GET", "/v1/communities/acme/controller", "Bearer oauth-assistant-token"],
+    ["POST", "/v1/communities/acme/controller", "Bearer oauth-assistant-token"],
+    ["POST", "/v1/communities/acme/controller", "Bearer oauth-assistant-token"],
+    ["POST", "/v1/communities/acme/controller", "Bearer oauth-assistant-token"],
+  ]);
+  assert.deepEqual(toolStatuses, [200, 200, 200, 401]);
+});
+
+test("supports injected liveController SDK adapter and rejects mismatched bound rooms or leaked controllerContext", async (t) => {
+  const sdkCalls = [];
+  let leakContext = false;
+  let wrongBoundRoom = false;
+
+  const { call } = await connect(t, {
+    options: {
+      controllerOperations: ["list_participants", "invite_to_stage"],
+      liveController: ({ communityHandle, roomId: requestedRoomId, profile, fetch }) => {
+        assert.equal(profile, "prd");
+        assert.equal(typeof fetch, "function");
+        return {
+          communityHandle,
+          getBoundRoomId: () =>
+            wrongBoundRoom ? "uid_other_room" : (requestedRoomId ?? null),
+          async getState() {
+            sdkCalls.push(["getState", communityHandle, requestedRoomId]);
+            return leakContext
+              ? { ...baseState, controllerContext: { actor: "internal" } }
+              : baseState;
+          },
+          async execute(operation, args) {
+            sdkCalls.push(["execute", communityHandle, requestedRoomId, operation, args]);
+            return {
+              roomId: requestedRoomId,
+              communityHandle,
+              operation,
+              result: { via: "sdk", args },
+            };
+          },
+        };
+      },
+    },
+  });
+
+  // Narrowed operation allowlist blocks unenabled operations
+  assert.equal(
+    (await call("live_end_room", { community_handle: "acme", roomId })).isError,
+    true,
+  );
+
+  const stateRes = await call("live_get_controller", {
+    community_handle: "acme",
+    roomId,
+  });
+  assert.ok(!stateRes.isError);
+
+  const execRes = await call("live_invite_to_stage", {
+    community_handle: "acme",
+    roomId,
+    participantId: "viewer_2",
+  });
+  assert.ok(!execRes.isError);
+  assert.deepEqual(execRes.structuredContent.result, {
+    via: "sdk",
+    args: { participantId: "viewer_2" },
+  });
+
+  // Injected adapter with wrong bound room fails before execute
+  wrongBoundRoom = true;
+  const mismatch = await call("live_invite_to_stage", {
+    community_handle: "acme",
+    roomId,
+    participantId: "viewer_2",
+  });
+  assert.equal(mismatch.isError, true);
+  assert.match(mismatch.content[0].text, /mismatch/i);
+  wrongBoundRoom = false;
+
+  // Injected adapter returning controllerContext fails closed
+  leakContext = true;
+  const leaked = await call("live_get_controller", {
+    community_handle: "acme",
+  });
+  assert.equal(leaked.isError, true);
+  assert.match(leaked.content[0].text, /forbidden/i);
+
+  assert.equal(sdkCalls.length, 3);
+});
+
+test("Streamable HTTP hosted handler serves live controller tools with OAuth scope enforcement", async (t) => {
+  const issuer = "https://issuer.example";
+  const resource = "https://mcp.example/mcp";
+  const { privateKey, publicKey } = await generateKeyPair("ES256");
+  const sign = (scope) =>
+    new SignJWT({
+      iss: issuer,
+      sub: "creator",
+      client_id: "app",
+      grant_id: "g1",
+      scope,
+      aud: resource,
+      exp: Math.floor(Date.now() / 1000) + 120,
+    })
+      .setProtectedHeader({ alg: "ES256", typ: "at+jwt" })
+      .sign(privateKey);
+
+  const handle = createHandler({
+    resource,
+    issuer,
+    jwks: async () => publicKey,
+    lookup: async () => ({ access: "full", apiKey: "upstream-key" }),
+    fetch: async (url, init) => {
+      assert.ok(init.headers instanceof Headers);
+      if (init.method === "GET") return Response.json(baseState);
+      const body = JSON.parse(init.body);
+      return Response.json({
+        roomId: body.roomId,
+        communityHandle: "acme",
+        operation: body.operation,
+        result: { ok: true },
+      });
+    },
+  });
+
+  // Read-only OAuth scope cannot call write live tools
+  const readBearer = await sign("tapin:read");
+  const readClient = new Client({ name: "http-read", version: "1" });
+  t.after(() => readClient.close());
+  await readClient.connect(
+    new StreamableHTTPClientTransport(new URL(resource), {
+      requestInit: { headers: { authorization: "Bearer " + readBearer } },
+      fetch: (url, init) => handle(new Request(url, init)),
+    }),
+  );
+  const readTools = (await readClient.listTools()).tools;
+  assert.equal(readTools.length, 43);
+  assert.ok(!(await readClient.callTool({ name: "live_get_controller", arguments: { community_handle: "acme" } })).isError);
+  assert.equal(
+    (
+      await readClient.callTool({
+        name: "live_end_room",
+        arguments: { community_handle: "acme", roomId },
+      })
+    ).isError,
+    true,
+  );
+
+  // Full OAuth scope can call live write tools
+  const fullBearer = await sign("tapin:read tapin:write");
+  const fullClient = new Client({ name: "http-full", version: "1" });
+  t.after(() => fullClient.close());
+  await fullClient.connect(
+    new StreamableHTTPClientTransport(new URL(resource), {
+      requestInit: { headers: { authorization: "Bearer " + fullBearer } },
+      fetch: (url, init) => handle(new Request(url, init)),
+    }),
+  );
+  assert.equal((await fullClient.listTools()).tools.length, 110);
+  const invited = await fullClient.callTool({
+    name: "live_invite_to_stage",
+    arguments: {
+      community_handle: "acme",
+      roomId,
+      participantId: "viewer_2",
+    },
+  });
+  assert.ok(!invited.isError);
+  assert.deepEqual(invited.structuredContent.result, { ok: true });
+});
+
+test("every allowlisted live controller operation maps cleanly to POST /v1/communities/{handle}/controller", async (t) => {
+  const examples = {
+    list_participants: { role: "viewer" },
+    list_invites: { q: "alice", limit: 10 },
+    list_rtmp_settings: {},
+    list_room_roles: { includeDefaults: true },
+    invite_to_stage: { participantId: "p1" },
+    cancel_stage_invitation: { participantId: "p1" },
+    approve_stage_request: { participantId: "p1" },
+    decline_stage_request: { participantId: "p1" },
+    remove_from_stage: { participantId: "p1" },
+    mute_participant: { participantId: "p1" },
+    unmute_participant: { participantId: "p1" },
+    remove_participant: { participantId: "p1" },
+    mute_chat: { participantId: "p1" },
+    unmute_chat: { participantId: "p1" },
+    add_host: { participantId: "p1" },
+    remove_host: { participantId: "p1" },
+    change_role: { participantId: "p1", role: "host", label: "Co-host" },
+    set_open_stage: { enabled: true },
+    set_anonymous_viewing: { enabled: false },
+    update_room: { title: "Updated Live" },
+    start_recording: { recordingVisibility: "all_members" },
+    set_recording_visibility: { recordingVisibility: "privileged_members" },
+    start_rtmp: { rtmpSettingId: "rtmp_1" },
+    stop_rtmp: { rtmpSettingId: "rtmp_1" },
+    invite_members: {
+      mode: "selected",
+      invites: [{ userId: 7, role: "viewer" }],
+    },
+    publish_room: { title: "Going Live", openStageMode: false },
+    enable_practice_mode: {},
+    end_room: {},
+    get_chat: { limit: 20 },
+    get_message: { messageId: "m1" },
+    get_thread_replies: { parentId: "m1", limit: 10 },
+    get_top_messages: { kind: "top_question", limit: 5 },
+    get_pinned_messages: { limit: 5 },
+    search_chat: { query: "launch" },
+    send_chat: { text: "Welcome everyone!" },
+    upload_chat_attachment: {
+      filename: "note.txt",
+      contentType: "text/plain",
+      contentBase64: Buffer.from("hello").toString("base64"),
+    },
+    edit_message: { messageId: "m1", text: "Updated message" },
+    delete_message: { messageId: "m1" },
+    flag_message: { messageId: "m1", reason: "spam" },
+    heart_message: { messageId: "m1" },
+    unheart_message: { messageId: "m1" },
+    pin_message: { messageId: "m1", expirationSeconds: 60 },
+    unpin_message: { messageId: "m1" },
+    feature_message: { messageId: "m1", durationSeconds: 15 },
+    unfeature_message: { messageId: "m1" },
+    list_widgets: { limit: 10, widgetTypes: ["poll", "showcase"] },
+    pin_widget: { widgetId: "w1" },
+    unpin_widget: { widgetId: "w1" },
+    dismiss_widget: { widgetId: "w1" },
+    set_widget_expiry: { widgetId: "w1", durationSeconds: 30 },
+    list_polls: { lookbackMinutes: 60, limit: 10 },
+    generate_poll: {},
+    create_poll: { question: "Topic?", options: ["A", "B"] },
+    reopen_poll: { widgetId: "w1", durationSeconds: 30 },
+    list_fact_checks: { limit: 10 },
+    fact_check: { statement: "Water boils at 100C at sea level." },
+    list_soundbites: { limit: 10 },
+    create_soundbite: { statement: "Ship fast, verify everything." },
+    list_sports_widgets: { limit: 10 },
+    publish_sports_card: {
+      view: "game",
+      leagueCode: "NBA",
+      leagueName: "NBA",
+      subjectId: "g1",
+      headline: { subject: "LAL", value: "102-98" },
+      title: "Final Score",
+      scope: "Final",
+      entities: [{ id: "lal", name: "Lakers" }],
+    },
+    get_showcase: { limit: 10 },
+    get_showcase_product: { promotionId: "promo_1", discountId: "123" },
+    push_showcase: { promotionId: "promo_1", durationSeconds: 30 },
+    activate_showcase_item: { promotionId: "promo_1" },
+    deactivate_showcase_item: { promotionId: "promo_1" },
+    list_qna: { sort: "hearts", limit: 10 },
+    get_qna: {},
+    update_qna_question: { messageId: "m1", approved: true },
+    update_qna_stage: { phase: "answering", messageId: "m1" },
+    get_transcript: { lookbackMinutes: 15, limit: 50 },
+    get_ai_controls: { scope: "live" },
+    update_ai_controls: {
+      scope: "live",
+      changes: [{ feature: "polls", steps: { frequency: "high" } }],
+    },
+    get_guidelines: { scope: "live" },
+    preview_guidelines: { freeTextGuideline: "Keep chat friendly." },
+    update_guidelines: {
+      scope: "live",
+      guidelines: [{ rawGuideline: "Keep chat friendly." }],
+    },
+    get_front_row: {},
+    list_topics: { limit: 10 },
+    get_video_moderation: { participantId: "p1", lookbackMinutes: 30 },
+    invite_onboarding_assistant: {},
+  };
+
+  assert.deepEqual(
+    Object.keys(examples).sort(),
+    controllerOperations.map((s) => s.operation).sort(),
+  );
+
+  const { call, calls } = await connect(t, {
+    respond: async (req) => {
+      const body = await req.json();
+      return Response.json({
+        roomId: body.roomId,
+        communityHandle: "acme",
+        operation: body.operation,
+        result: { ok: true },
+      });
+    },
+  });
+
+  for (const spec of controllerOperations) {
+    const opArgs = examples[spec.operation];
+    const res = await call(spec.toolName, {
+      community_handle: "acme",
+      roomId,
+      ...opArgs,
+    });
+    assert.ok(!res.isError, spec.toolName + ": " + JSON.stringify(res));
+    const req = calls.pop();
+    assert.equal(req.method, "POST", spec.toolName);
+    assert.equal(
+      req.url,
+      "https://api.tapin.io/v1/communities/acme/controller",
+      spec.toolName,
+    );
+    assert.deepEqual(await req.json(), {
+      roomId,
+      operation: spec.operation,
+      arguments: opArgs,
+    });
+  }
+  assert.equal(calls.length, 0);
+});

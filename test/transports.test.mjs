@@ -28,8 +28,8 @@ test("CLI --help and --version print clear usage and package version", () => {
 
 test("stdio launches with the current runtime and no keyring or network", async (t) => {
   for (const [flags, count] of [
-    [[], 17],
-    [["--access", "full"], 30],
+    [[], 43],
+    [["--access", "full"], 110],
   ]) {
     const transport = new StdioClientTransport({
       command: process.execPath,
@@ -41,11 +41,16 @@ test("stdio launches with the current runtime and no keyring or network", async 
     await client.connect(transport);
     const { tools } = await client.listTools();
     assert.equal(tools.length, count);
-    if (count === 30)
+    assert.ok(tools.some((tool) => tool.name === "live_get_controller"));
+    if (count === 110) {
       assert.ok(
         tools.find((tool) => tool.name === "upload_event_thumbnail").inputSchema
           .properties.picture_path,
       );
+      assert.ok(tools.some((tool) => tool.name === "live_invite_to_stage"));
+    } else {
+      assert.ok(!tools.some((tool) => tool.name === "live_invite_to_stage"));
+    }
   }
 });
 
@@ -147,8 +152,8 @@ test("HTTP checks each grant, caps scopes and never forwards the bearer", async 
       text.startsWith("event:") ? text.split("data: ")[1] : text,
     ).result;
   }
-  assert.equal((await rpc(full)).tools.length, 30);
-  assert.equal((await rpc(read)).tools.length, 17);
+  assert.equal((await rpc(full)).tools.length, 110);
+  assert.equal((await rpc(read)).tools.length, 43);
   assert.deepEqual(
     (await rpc(full, "tools/call", { name: "list_communities", arguments: {} }))
       .structuredContent,
@@ -193,7 +198,7 @@ test("current SDK connects to Streamable HTTP with isolated users", async (t) =>
       await client.connect(transport);
       assert.equal(
         (await client.listTools()).tools.length,
-        sub === "owner" ? 30 : 17,
+        sub === "owner" ? 110 : 43,
       );
       await client.callTool({ name: "list_communities", arguments: {} });
     }),
