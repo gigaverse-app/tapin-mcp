@@ -520,6 +520,38 @@ test("blocks slash/bang chat commands, untrusted attachment URLs, bad base64, an
     ).isError,
     true,
   );
+  // Invalid Q&A stage and question cross-field combinations rejected before fetch
+  for (const badStage of [
+    { phase: "answering" },
+    { phase: "voting", messageId: "m1" },
+    { phase: "off", messageId: "m1" },
+  ]) {
+    assert.equal(
+      (
+        await call("live_update_qna_stage", {
+          community_handle: "acme",
+          roomId,
+          ...badStage,
+        })
+      ).isError,
+      true,
+    );
+  }
+  for (const badQuestion of [
+    { messageId: "m1", beforeMessageId: "m2" },
+    { messageId: "m1", removed: false, beforeMessageId: "m2" },
+  ]) {
+    assert.equal(
+      (
+        await call("live_update_qna_question", {
+          community_handle: "acme",
+          roomId,
+          ...badQuestion,
+        })
+      ).isError,
+      true,
+    );
+  }
   // Duplicate poll options
   assert.equal(
     (
@@ -740,6 +772,25 @@ test("supports injected liveController SDK adapter and rejects mismatched bound 
   assert.match(mismatch.content[0].text, /mismatch/i);
   wrongBoundRoom = false;
 
+  // Injected adapter with wrong communityHandle or wrong bound room fails BEFORE getState too
+  wrongCommunityHandle = true;
+  const wrongCommGet = await call("live_get_controller", {
+    community_handle: "acme",
+    roomId,
+  });
+  assert.equal(wrongCommGet.isError, true);
+  assert.match(wrongCommGet.content[0].text, /community handle/i);
+  wrongCommunityHandle = false;
+
+  wrongBoundRoom = true;
+  const wrongRoomGet = await call("live_get_controller", {
+    community_handle: "acme",
+    roomId,
+  });
+  assert.equal(wrongRoomGet.isError, true);
+  assert.match(wrongRoomGet.content[0].text, /mismatch/i);
+  wrongBoundRoom = false;
+
   // Injected adapter with wrong communityHandle fails BEFORE execute
   wrongCommunityHandle = true;
   const wrongCommRes = await call("live_invite_to_stage", {
@@ -852,6 +903,29 @@ test("Streamable HTTP hosted handler serves live controller tools with OAuth sco
   });
   assert.ok(!invited.isError);
   assert.deepEqual(invited.structuredContent.result, { ok: true });
+
+  // Streamable HTTP transport enforces live-only scope and tickets_and_selected invites parity
+  const rejectedCommunityScope = await fullClient.callTool({
+    name: "live_get_ai_controls",
+    arguments: {
+      community_handle: "acme",
+      roomId,
+      scope: "community",
+    },
+  });
+  assert.equal(rejectedCommunityScope.isError, true);
+
+  const ticketsAndSelected = await fullClient.callTool({
+    name: "live_invite_members",
+    arguments: {
+      community_handle: "acme",
+      roomId,
+      mode: "tickets_and_selected",
+      invites: [{ userId: 19, role: "viewer" }],
+    },
+  });
+  assert.ok(!ticketsAndSelected.isError);
+  assert.deepEqual(ticketsAndSelected.structuredContent.result, { ok: true });
 });
 
 test("every allowlisted live controller operation maps cleanly to POST /v1/communities/{handle}/controller", async (t) => {

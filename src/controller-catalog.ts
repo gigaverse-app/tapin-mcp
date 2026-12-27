@@ -1273,11 +1273,15 @@ export const controllerOperations = [
       })
       .strict()
       .refine(
+        (value) => value.approved !== undefined || value.removed !== undefined,
+        "Provide approved and/or removed.",
+      )
+      .refine(
         (value) =>
+          value.beforeMessageId === undefined ||
           value.approved !== undefined ||
-          value.removed !== undefined ||
-          value.beforeMessageId !== undefined,
-        "Provide at least approved, removed, or beforeMessageId.",
+          value.removed === true,
+        "beforeMessageId requires a destination bin (approved or removed: true).",
       ),
   }),
   op("update_qna_stage", {
@@ -1292,7 +1296,12 @@ export const controllerOperations = [
         phase: z.enum(["off", "voting", "answering"]),
         messageId: messageIdSchema.optional(),
       })
-      .strict(),
+      .strict()
+      .refine(
+        (value) =>
+          (value.phase === "answering") === (value.messageId !== undefined),
+        "Provide messageId when phase is 'answering', and only then.",
+      ),
   }),
 
   // =========================================================================

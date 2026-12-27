@@ -11,7 +11,6 @@ import {
 import {
   buildOperationInputSchema,
   communityHandleSchema,
-  controllerOperationMap,
   controllerOperationNames,
   controllerOperations,
   controllerStateInputSchema,
@@ -466,24 +465,29 @@ export interface ControllerToolHandler {
   ) => Promise<CallToolResult>;
 }
 
-function resolveEnabledOperations(
-  requested?: readonly ControllerOperationName[],
-): readonly ControllerOperationSpec[] {
-  if (!requested) return controllerOperations;
-  const seen = new Set<ControllerOperationName>();
-  const selected: ControllerOperationSpec[] = [];
-  for (const name of requested) {
-    const spec = controllerOperationMap.get(name);
-    if (!spec)
-      throw Error("Unsupported controller operation in allowlist: " + name);
-    if (seen.has(name)) continue;
-    seen.add(name);
-    selected.push(spec);
-  }
-  return selected;
+interface CompiledControllerOperation {
+  readonly spec: ControllerOperationSpec;
+  readonly inputSchema: z.ZodType;
+  readonly tool: Tool;
 }
 
-function buildOperationTool(spec: ControllerOperationSpec, inputSchema: z.ZodType): Tool {
+const controllerStateTool: Tool = {
+  name: "live_get_controller",
+  title: "Get live session controller state",
+  description:
+    "Inspect the creator's active live session for a community, returning the exact roomId, supported capabilities, live participants and room settings. Pass optional roomId to assert the session has not rolled over.",
+  inputSchema: zodToMcpInputSchema(controllerStateInputSchema),
+  annotations: {
+    readOnlyHint: true,
+    destructiveHint: false,
+    openWorldHint: false,
+  },
+};
+
+function buildOperationTool(
+  spec: ControllerOperationSpec,
+  inputSchema: z.ZodType,
+): Tool {
   const read = spec.access === "read";
   let description =
     spec.description +
@@ -504,6 +508,65 @@ function buildOperationTool(spec: ControllerOperationSpec, inputSchema: z.ZodTyp
   };
 }
 
+// Precompute merged Zod schemas and MCP JSON Schemas once at module load so stateless
+// per-request createServer() calls perform zero schema compilation per HTTP request.
+const compiledOperations: readonly CompiledControllerOperation[] =
+  controllerOperations.map((spec) => {
+    const inputSchema = buildOperationInputSchema(spec);
+    return {
+      spec,
+      inputSchema,
+      tool: buildOperationTool(spec, inputSchema),
+    };
+  });
+
+const compiledOperationMap: ReadonlyMap<
+  ControllerOperationName,
+  CompiledControllerOperation
+> = new Map(compiledOperations.map((entry) => [entry.spec.operation, entry]));
+
+function resolveEnabledOperations(
+  requested?: readonly ControllerOperationName[],
+): readonly CompiledControllerOperation[] {
+  if (!requested) return compiledOperations;
+  const seen = new Set<ControllerOperationName>();
+  const selected: CompiledControllerOperation[] = [];
+  for (const name of requested) {
+    const compiled = compiledOperationMap.get(name);
+    if (!compiled)
+      throw Error("Unsupported controller operation in allowlist: " + name);
+    if (seen.has(name)) continue;
+    seen.add(name);
+    selected.push(compiled);
+  }
+  return selected;
+}
+
+// INVARIANT: Before invoking an injected controller adapter on either GET or POST,
+// verify any advertised communityHandle or bound roomId matches the requested target.
+function assertControllerBinding(
+  controller: LiveControllerLike,
+  expectedCommunityHandle: string,
+  expectedRoomId?: string,
+): void {
+  if (
+    typeof controller.communityHandle === "string" &&
+    controller.communityHandle.trim().toLowerCase() !==
+      expectedCommunityHandle.trim().toLowerCase()
+  )
+    throw new ControllerProtocolError(
+      "TapIn controller community handle did not match the requested community.",
+    );
+  const bound = controller.getBoundRoomId?.();
+  if (
+    expectedRoomId !== undefined &&
+    bound !== undefined &&
+    bound !== null &&
+    bound !== expectedRoomId
+  )
+    throw new ControllerRoomMismatchError(expectedRoomId, bound);
+}
+
 export function createControllerTools(
   grant: Grant,
   options: Options,
@@ -512,25 +575,13 @@ export function createControllerTools(
   const fetchImpl = options.fetch ?? globalThis.fetch;
   const makeController: LiveControllerFactory =
     options.liveController ?? createHttpLiveController;
-  const enabledSpecs = resolveEnabledOperations(options.controllerOperations);
+  const enabledOps = resolveEnabledOperations(options.controllerOperations);
   const tools = new Map<string, ControllerToolHandler>();
 
   // Always available for both read-only and full grants so callers can inspect live
   // roomId, capabilities, and participants before taking any action.
-  const stateTool: Tool = {
-    name: "live_get_controller",
-    title: "Get live session controller state",
-    description:
-      "Inspect the creator's active live session for a community, returning the exact roomId, supported capabilities, live participants and room settings. Pass optional roomId to assert the session has not rolled over.",
-    inputSchema: zodToMcpInputSchema(controllerStateInputSchema),
-    annotations: {
-      readOnlyHint: true,
-      destructiveHint: false,
-      openWorldHint: false,
-    },
-  };
-  tools.set(stateTool.name, {
-    tool: stateTool,
+  tools.set(controllerStateTool.name, {
+    tool: controllerStateTool,
     async invoke(rawArgs, signal) {
       const parsed = controllerStateInputSchema.safeParse(rawArgs);
       if (!parsed.success) return failure(formatZodIssue(parsed.error));
@@ -543,6 +594,7 @@ export function createControllerTools(
           profile,
           fetch: fetchImpl,
         });
+        assertControllerBinding(controller, community_handle, roomId);
         const state = validateControllerState(
           await controller.getState({ signal }),
           community_handle,
@@ -560,10 +612,8 @@ export function createControllerTools(
 
   // INVARIANT: Read-only grants only register read controller operations; write tools are
   // excluded from both tools/list and tools/call so zero upstream writes can fire.
-  for (const spec of enabledSpecs) {
+  for (const { spec, inputSchema, tool } of enabledOps) {
     if (grant.access !== "full" && spec.access !== "read") continue;
-    const inputSchema = buildOperationInputSchema(spec);
-    const tool = buildOperationTool(spec, inputSchema);
     tools.set(tool.name, {
       tool,
       async invoke(rawArgs, signal) {
@@ -582,20 +632,7 @@ export function createControllerTools(
             profile,
             fetch: fetchImpl,
           });
-          // INVARIANT: If an injected SDK adapter exposes its communityHandle or bound roomId,
-          // reject any mismatch before executing so a misconfigured adapter never targets
-          // another community or live room.
-          if (
-            typeof controller.communityHandle === "string" &&
-            controller.communityHandle.trim().toLowerCase() !==
-              community_handle.trim().toLowerCase()
-          )
-            throw new ControllerProtocolError(
-              "TapIn controller community handle did not match the requested community.",
-            );
-          const bound = controller.getBoundRoomId?.();
-          if (bound !== undefined && bound !== null && bound !== roomId)
-            throw new ControllerRoomMismatchError(roomId, bound);
+          assertControllerBinding(controller, community_handle, roomId);
           const rawResult = controller.executeRaw
             ? await controller.executeRaw(spec.operation, operationArgs, {
                 signal,
