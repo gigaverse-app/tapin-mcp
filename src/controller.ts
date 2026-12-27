@@ -37,24 +37,39 @@ export interface LiveControllerParticipant {
   displayName?: string;
   avatarUrl?: string | null;
   role?: string;
-  streamRole?: string;
   communityRole?: string;
-  placement?: string;
-  media?: Record<string, unknown>;
-  stageAccessStatus?: string;
+  label?: string;
+  customRoleLabel?: string;
   onStage?: boolean;
   isMuted?: boolean;
   stageInvited?: boolean;
   stageRequested?: boolean;
   chatMuted?: boolean;
+  isCreator?: boolean;
+  isSelf?: boolean;
+  joinedAt?: number;
   readonly [key: string]: unknown;
 }
 
 export interface LiveControllerState {
   roomId: string;
   communityHandle: string;
+  readOnly?: boolean;
   capabilities: readonly string[];
   participants?: readonly LiveControllerParticipant[];
+  title?: string | null;
+  description?: string | null;
+  roomMode?: string;
+  openStageMode?: boolean;
+  anonymousViewing?: boolean;
+  practiceMode?: boolean;
+  inviteAudienceMode?: string;
+  isRecording?: boolean;
+  recordingVisibility?: string;
+  rtmpActive?: boolean;
+  keepAliveOnHostLeave?: boolean;
+  startedAt?: string;
+  publishedAt?: string | null;
   room?: Record<string, unknown> | null;
   readonly [key: string]: unknown;
 }

@@ -22,6 +22,13 @@ export const roomIdSchema = z
   .regex(/^\S+$/, "Must be a non-empty room ID without whitespace.")
   .describe("Exact active live room ID (Room.uid) returned by live_get_controller.");
 
+const participantIdSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(255)
+  .refine((v) => !/[\x00-\x1f]/.test(v), "Must not contain control characters.");
+
 const entityIdSchema = z
   .string()
   .trim()
@@ -182,7 +189,13 @@ const widgetTypeSchema = z.enum([
   "composed",
 ]);
 
-const scopeSchema = z.enum(["live", "community"]);
+// INVARIANT: Live controller tools operate strictly on the active live room, never
+// community-wide defaults; reject any scope other than "live" before any HTTP call.
+const liveOnlyScopeSchema = z
+  .literal("live")
+  .describe(
+    "Restricted to the active live room ('live'; omitting defaults to 'live').",
+  );
 
 const guidelineActionSchema = z.enum([
   "ACTION_NONE",
@@ -230,7 +243,7 @@ const guidelineInputSchema = z
 
 const participantArgsSchema = z
   .object({
-    participantId: entityIdSchema.describe(
+    participantId: participantIdSchema.describe(
       "Target participant ID from live_get_controller or live_list_participants.",
     ),
   })
@@ -480,7 +493,7 @@ export const controllerOperations = [
       "Assign a stream role (host or viewer) and optional custom role label to a live participant.",
     argsSchema: z
       .object({
-        participantId: entityIdSchema.describe("Target participant ID."),
+        participantId: participantIdSchema.describe("Target participant ID."),
         role: backendStreamRoleSchema.describe("Target stream role."),
         label: z.string().trim().min(1).max(50).optional(),
       })
@@ -515,8 +528,8 @@ export const controllerOperations = [
     description: "Update the title or description on the active live room.",
     argsSchema: z
       .object({
-        title: z.string().trim().min(1).max(200).optional(),
-        description: z.string().max(4000).optional(),
+        title: z.string().trim().min(1).max(255).optional(),
+        description: z.string().max(5000).optional(),
       })
       .strict()
       .refine(
@@ -603,10 +616,10 @@ export const controllerOperations = [
       )
       .refine(
         (value) =>
-          value.mode === "selected" ||
+          value.mode !== "all" ||
           value.invites === undefined ||
           value.invites.length === 0,
-        "invites may only be supplied when mode is 'selected'.",
+        "invites cannot be supplied when mode is 'all'.",
       ),
   }),
   op("publish_room", {
@@ -1077,8 +1090,6 @@ export const controllerOperations = [
       .object({
         statement: z.string().trim().min(1).max(500),
         rationale: z.string().trim().min(1).max(500).optional(),
-        speakerUserId: entityIdSchema.optional(),
-        speakerUsername: z.string().trim().min(1).max(128).optional(),
         durationSeconds: z.number().int().min(5).max(300).optional(),
       })
       .strict(),
@@ -1308,10 +1319,10 @@ export const controllerOperations = [
     destructive: false,
     title: "Get live AI controls",
     description:
-      "Read automatic AI feature levels and overrides for the active live room or community.",
+      "Read automatic AI feature levels and overrides for the active live room.",
     argsSchema: z
       .object({
-        scope: scopeSchema.optional(),
+        scope: liveOnlyScopeSchema.optional(),
       })
       .strict(),
   }),
@@ -1321,10 +1332,10 @@ export const controllerOperations = [
     destructive: false,
     title: "Update live AI controls",
     description:
-      "Adjust automatic AI feature levels for the active live room or community, or pass steps null to inherit defaults.",
+      "Adjust automatic AI feature levels for the active live room, or pass steps null to clear a live override.",
     argsSchema: z
       .object({
-        scope: scopeSchema.optional(),
+        scope: liveOnlyScopeSchema.optional(),
         changes: z
           .array(
             z
@@ -1348,10 +1359,10 @@ export const controllerOperations = [
     destructive: false,
     title: "Get live moderation guidelines",
     description:
-      "Read the active AI moderation guidelines for the live room or community.",
+      "Read the active AI moderation guidelines for the active live room.",
     argsSchema: z
       .object({
-        scope: scopeSchema.optional(),
+        scope: liveOnlyScopeSchema.optional(),
       })
       .strict(),
   }),
@@ -1361,7 +1372,7 @@ export const controllerOperations = [
     destructive: false,
     title: "Preview live moderation guidelines",
     description:
-      "Parse free-text moderation guidelines into structured rules without saving.",
+      "Parse free-text moderation guidelines for the active live room into structured rules without saving.",
     argsSchema: z
       .object({
         freeTextGuideline: z
@@ -1371,7 +1382,7 @@ export const controllerOperations = [
             (v) => v.trim().length > 0,
             "freeTextGuideline must not be blank.",
           ),
-        scope: scopeSchema.optional(),
+        scope: liveOnlyScopeSchema.optional(),
       })
       .strict(),
   }),
@@ -1381,10 +1392,10 @@ export const controllerOperations = [
     destructive: false,
     title: "Update live moderation guidelines",
     description:
-      "Replace the structured AI moderation guidelines for the active live room or community.",
+      "Replace the structured AI moderation guidelines for the active live room.",
     argsSchema: z
       .object({
-        scope: scopeSchema.optional(),
+        scope: liveOnlyScopeSchema.optional(),
         guidelines: z.array(guidelineInputSchema).max(100),
         guidelineSetId: entityIdSchema.optional(),
       })
@@ -1422,7 +1433,7 @@ export const controllerOperations = [
       "Inspect the current video moderation classification for a participant in the active live room.",
     argsSchema: z
       .object({
-        participantId: entityIdSchema.describe("Target participant ID."),
+        participantId: participantIdSchema.describe("Target participant ID."),
         lookbackMinutes: z.number().int().min(1).max(120).optional(),
       })
       .strict(),

@@ -16,6 +16,7 @@ const roomId = "uid_live_42";
 const baseState = {
   roomId,
   communityHandle: "acme",
+  readOnly: false,
   capabilities: [
     "list_participants",
     "invite_to_stage",
@@ -32,29 +33,53 @@ const baseState = {
     {
       id: "host_1",
       username: "creator",
+      displayName: "Creator",
+      avatarUrl: "",
       role: "host",
-      streamRole: "host",
-      placement: "stage",
-      media: { audio: true, video: true },
-      stageAccessStatus: "on_stage",
+      communityRole: "owner",
+      label: "Host",
+      customRoleLabel: "",
       onStage: true,
+      isMuted: false,
+      stageInvited: false,
+      stageRequested: false,
+      chatMuted: false,
+      isCreator: true,
+      isSelf: true,
+      joinedAt: 1798390000,
     },
     {
       id: "viewer_2",
       username: "audience_user",
+      displayName: "Audience User",
+      avatarUrl: "",
       role: "viewer",
-      streamRole: "viewer",
-      placement: "audience",
-      media: { audio: false, video: false },
-      stageAccessStatus: "none",
+      communityRole: "member",
+      label: "",
+      customRoleLabel: "",
       onStage: false,
+      isMuted: false,
+      stageInvited: false,
+      stageRequested: false,
+      chatMuted: false,
+      isCreator: false,
+      isSelf: false,
+      joinedAt: 1798390010,
     },
   ],
-  room: {
-    roomId,
-    title: "Friday Live",
-    openStageMode: false,
-  },
+  title: "Friday Live",
+  description: "Weekly live broadcast",
+  roomMode: "live",
+  openStageMode: false,
+  anonymousViewing: false,
+  practiceMode: false,
+  inviteAudienceMode: "invite_all",
+  isRecording: false,
+  recordingVisibility: "all_members",
+  rtmpActive: false,
+  keepAliveOnHostLeave: false,
+  startedAt: "2026-12-27T18:00:00Z",
+  publishedAt: "2026-12-27T18:00:05Z",
 };
 
 async function connect(t, { access = "full", respond, options = {} } = {}) {
@@ -112,14 +137,15 @@ test("shared creator live workflow works end-to-end via real MCP calls with exac
     },
   });
 
-  // 1. Discover exact roomId, capabilities, nested room and participant fields
+  // 1. Discover exact roomId, capabilities, flat room fields and participant fields
   const stateResult = await call("live_get_controller", {
     community_handle: "acme",
   });
   assert.ok(!stateResult.isError);
   assert.equal(stateResult.structuredContent.roomId, roomId);
-  assert.equal(stateResult.structuredContent.participants[1].streamRole, "viewer");
-  assert.equal(stateResult.structuredContent.room.title, "Friday Live");
+  assert.equal(stateResult.structuredContent.participants[1].role, "viewer");
+  assert.equal(stateResult.structuredContent.title, "Friday Live");
+  assert.equal(stateResult.structuredContent.roomMode, "live");
   assert.equal(calls[0].method, "GET");
   assert.equal(calls[0].url, "https://api.tapin.io/v1/communities/acme/controller");
 
@@ -471,6 +497,29 @@ test("blocks slash/bang chat commands, untrusted attachment URLs, bad base64, an
     ).isError,
     true,
   );
+  // Stale publish_room fields (title/description/inviteAudienceMode) rejected
+  assert.equal(
+    (
+      await call("live_publish_room", {
+        community_handle: "acme",
+        roomId,
+        title: "Old Field",
+      })
+    ).isError,
+    true,
+  );
+  // Caller-supplied speaker identity on create_soundbite rejected
+  assert.equal(
+    (
+      await call("live_create_soundbite", {
+        community_handle: "acme",
+        roomId,
+        statement: "Quoted line",
+        speakerUserId: "spoofed_user",
+      })
+    ).isError,
+    true,
+  );
   // Duplicate poll options
   assert.equal(
     (
@@ -485,6 +534,77 @@ test("blocks slash/bang chat commands, untrusted attachment URLs, bad base64, an
   );
 
   assert.equal(calls.length, 0);
+});
+
+test("restricts AI controls and guidelines scope to 'live' only and rejects 'community' before any upstream call", async (t) => {
+  const { call, calls } = await connect(t, {
+    respond: async (req) => {
+      const body = await req.json();
+      return Response.json({
+        ok: true,
+        roomId: body.roomId,
+        communityHandle: "acme",
+        operation: body.operation,
+        result: { echoed: body.arguments },
+      });
+    },
+  });
+
+  const scopedCalls = [
+    ["live_get_ai_controls", {}],
+    [
+      "live_update_ai_controls",
+      { changes: [{ feature: "polls", steps: { frequency: "high" } }] },
+    ],
+    ["live_get_guidelines", {}],
+    ["live_preview_guidelines", { freeTextGuideline: "Keep chat friendly." }],
+    [
+      "live_update_guidelines",
+      { guidelines: [{ processedGuideline: "Keep chat friendly." }] },
+    ],
+  ];
+
+  // Community scope MUST fail locally before any fetch call
+  for (const [toolName, extraArgs] of scopedCalls) {
+    const res = await call(toolName, {
+      community_handle: "acme",
+      roomId,
+      scope: "community",
+      ...extraArgs,
+    });
+    assert.equal(res.isError, true, toolName + " must reject scope: 'community'");
+  }
+  assert.equal(calls.length, 0);
+
+  // Omitted scope and explicit scope: 'live' both succeed
+  for (const [toolName, extraArgs] of scopedCalls) {
+    for (const scopeArgs of [{}, { scope: "live" }]) {
+      const res = await call(toolName, {
+        community_handle: "acme",
+        roomId,
+        ...scopeArgs,
+        ...extraArgs,
+      });
+      assert.ok(!res.isError, toolName + " failed: " + JSON.stringify(res));
+    }
+  }
+  assert.equal(calls.length, scopedCalls.length * 2);
+
+  // invite_members tickets_and_selected accepts optional invites (both omitted and present)
+  for (const inviteArgs of [
+    { mode: "tickets_and_selected" },
+    {
+      mode: "tickets_and_selected",
+      invites: [{ userId: 12, role: "viewer" }],
+    },
+  ]) {
+    const res = await call("live_invite_members", {
+      community_handle: "acme",
+      roomId,
+      ...inviteArgs,
+    });
+    assert.ok(!res.isError, JSON.stringify(res));
+  }
 });
 
 test("hosted fetch wrapper overriding Authorization header via init.headers.set works on every controller call", async (t) => {
