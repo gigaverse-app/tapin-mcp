@@ -403,20 +403,70 @@ test("blocks slash/bang chat commands, untrusted attachment URLs, bad base64, an
     ).isError,
     true,
   );
-  // Sports card with caller-supplied URL
+  // Sports card with caller-supplied URL (both shallow and nested > 8 levels deep)
+  for (const entities of [
+    [{ name: "LAL", logoUrl: "https://evil.example/logo.png" }],
+    [nestDeep(14, { note: "https://evil.example/deep" })],
+  ]) {
+    assert.equal(
+      (
+        await call("live_publish_sports_card", {
+          community_handle: "acme",
+          roomId,
+          view: "game",
+          leagueCode: "NBA",
+          leagueName: "NBA",
+          subjectId: "g1",
+          headline: { subject: "LAL", value: "102-98" },
+          title: "Score",
+          scope: "Q4",
+          entities,
+        })
+      ).isError,
+      true,
+    );
+  }
+  // Invalid invite_members combinations & overlong label
   assert.equal(
     (
-      await call("live_publish_sports_card", {
+      await call("live_invite_members", {
         community_handle: "acme",
         roomId,
-        view: "game",
-        leagueCode: "NBA",
-        leagueName: "NBA",
-        subjectId: "g1",
-        headline: { subject: "LAL", value: "102-98" },
-        title: "Score",
-        scope: "Q4",
-        entities: [{ name: "LAL", logoUrl: "https://evil.example/logo.png" }],
+        mode: "selected",
+      })
+    ).isError,
+    true,
+  );
+  assert.equal(
+    (
+      await call("live_invite_members", {
+        community_handle: "acme",
+        roomId,
+        mode: "all",
+        invites: [{ userId: 7 }],
+      })
+    ).isError,
+    true,
+  );
+  assert.equal(
+    (
+      await call("live_change_role", {
+        community_handle: "acme",
+        roomId,
+        participantId: "p1",
+        role: "host",
+        label: "x".repeat(51),
+      })
+    ).isError,
+    true,
+  );
+  // Empty guideline entry without rawGuideline or processedGuideline
+  assert.equal(
+    (
+      await call("live_update_guidelines", {
+        community_handle: "acme",
+        roomId,
+        guidelines: [{ defaultAction: "ACTION_DELETE" }],
       })
     ).isError,
     true,
@@ -501,6 +551,8 @@ test("supports injected liveController SDK adapter and rejects mismatched bound 
   const sdkCalls = [];
   let leakContext = false;
   let wrongBoundRoom = false;
+  let wrongCommunityHandle = false;
+  let wrongEchoOp = false;
 
   const { call } = await connect(t, {
     options: {
@@ -509,7 +561,9 @@ test("supports injected liveController SDK adapter and rejects mismatched bound 
         assert.equal(profile, "prd");
         assert.equal(typeof fetch, "function");
         return {
-          communityHandle,
+          communityHandle: wrongCommunityHandle
+            ? "other_community"
+            : communityHandle,
           getBoundRoomId: () =>
             wrongBoundRoom ? "uid_other_room" : (requestedRoomId ?? null),
           async getState() {
@@ -523,7 +577,7 @@ test("supports injected liveController SDK adapter and rejects mismatched bound 
             return {
               roomId: requestedRoomId,
               communityHandle,
-              operation,
+              operation: wrongEchoOp ? "end_room" : operation,
               result: { via: "sdk", args },
             };
           },
@@ -566,6 +620,28 @@ test("supports injected liveController SDK adapter and rejects mismatched bound 
   assert.match(mismatch.content[0].text, /mismatch/i);
   wrongBoundRoom = false;
 
+  // Injected adapter with wrong communityHandle fails BEFORE execute
+  wrongCommunityHandle = true;
+  const wrongCommRes = await call("live_invite_to_stage", {
+    community_handle: "acme",
+    roomId,
+    participantId: "viewer_2",
+  });
+  assert.equal(wrongCommRes.isError, true);
+  assert.match(wrongCommRes.content[0].text, /community handle/i);
+  wrongCommunityHandle = false;
+
+  // Injected adapter echoing wrong operation fails closed
+  wrongEchoOp = true;
+  const wrongOpRes = await call("live_invite_to_stage", {
+    community_handle: "acme",
+    roomId,
+    participantId: "viewer_2",
+  });
+  assert.equal(wrongOpRes.isError, true);
+  assert.match(wrongOpRes.content[0].text, /operation did not match/i);
+  wrongEchoOp = false;
+
   // Injected adapter returning controllerContext fails closed
   leakContext = true;
   const leaked = await call("live_get_controller", {
@@ -574,7 +650,7 @@ test("supports injected liveController SDK adapter and rejects mismatched bound 
   assert.equal(leaked.isError, true);
   assert.match(leaked.content[0].text, /forbidden/i);
 
-  assert.equal(sdkCalls.length, 3);
+  assert.equal(sdkCalls.length, 4);
 });
 
 test("Streamable HTTP hosted handler serves live controller tools with OAuth scope enforcement", async (t) => {
@@ -688,7 +764,14 @@ test("every allowlisted live controller operation maps cleanly to POST /v1/commu
       mode: "selected",
       invites: [{ userId: 7, role: "viewer" }],
     },
-    publish_room: { title: "Going Live", openStageMode: false },
+    publish_room: {
+      autoRecord: true,
+      recordingVisibility: "all_members",
+      openStageMode: false,
+      anonymousViewing: true,
+      clearChat: false,
+      customNotification: "We are live!",
+    },
     enable_practice_mode: {},
     end_room: {},
     get_chat: { limit: 20 },
@@ -755,7 +838,12 @@ test("every allowlisted live controller operation maps cleanly to POST /v1/commu
     preview_guidelines: { freeTextGuideline: "Keep chat friendly." },
     update_guidelines: {
       scope: "live",
-      guidelines: [{ rawGuideline: "Keep chat friendly." }],
+      guidelines: [
+        {
+          processedGuideline: "Keep chat friendly.",
+          defaultAction: "ACTION_DELETE",
+        },
+      ],
     },
     get_front_row: {},
     list_topics: { limit: 10 },

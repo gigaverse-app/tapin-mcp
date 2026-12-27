@@ -107,15 +107,26 @@ function isValidBase64Attachment(value: string): boolean {
   );
 }
 
-function hasCallerSuppliedUrl(value: unknown, depth = 0): boolean {
-  if (depth > 8 || value === null || value === undefined) return false;
-  if (typeof value === "string") return /^https?:\/\//i.test(value.trim());
-  if (Array.isArray(value))
-    return value.some((item) => hasCallerSuppliedUrl(item, depth + 1));
-  if (typeof value === "object") {
+function hasCallerSuppliedUrl(root: unknown): boolean {
+  const seen = new WeakSet<object>();
+  const stack: unknown[] = [root];
+  while (stack.length > 0) {
+    const value = stack.pop();
+    if (value === null || value === undefined) continue;
+    if (typeof value === "string") {
+      if (/^https?:\/\//i.test(value.trim())) return true;
+      continue;
+    }
+    if (typeof value !== "object") continue;
+    if (seen.has(value)) continue;
+    seen.add(value);
+    if (Array.isArray(value)) {
+      for (const item of value) stack.push(item);
+      continue;
+    }
     for (const [key, nested] of Object.entries(value)) {
       if (/(?:^|_)(?:url|href|logo|logourl)$/i.test(key)) return true;
-      if (hasCallerSuppliedUrl(nested, depth + 1)) return true;
+      if (nested !== null && nested !== undefined) stack.push(nested);
     }
   }
   return false;
@@ -193,7 +204,7 @@ const guidelineWeightSchema = z.enum([
 const guidelineInputSchema = z
   .object({
     guidelineId: entityIdSchema.optional(),
-    rawGuideline: z.string().trim().min(1).max(1000),
+    rawGuideline: z.string().trim().min(1).max(1000).optional(),
     processedGuideline: z.string().trim().min(1).max(2000).optional(),
     weight: guidelineWeightSchema.optional(),
     defaultAction: guidelineActionSchema.optional(),
@@ -209,7 +220,13 @@ const guidelineInputSchema = z
       .max(20)
       .optional(),
   })
-  .strict();
+  .strict()
+  .refine(
+    (value) =>
+      value.rawGuideline !== undefined ||
+      value.processedGuideline !== undefined,
+    "Provide rawGuideline or processedGuideline.",
+  );
 
 const participantArgsSchema = z
   .object({
@@ -465,7 +482,7 @@ export const controllerOperations = [
       .object({
         participantId: entityIdSchema.describe("Target participant ID."),
         role: backendStreamRoleSchema.describe("Target stream role."),
-        label: z.string().trim().min(1).max(64).optional(),
+        label: z.string().trim().min(1).max(50).optional(),
       })
       .strict(),
   }),
@@ -562,22 +579,35 @@ export const controllerOperations = [
         mode: z
           .enum(["selected", "tickets_and_selected", "all"])
           .describe("Audience invitation mode."),
-        notificationText: z.string().trim().min(1).max(500).optional(),
+        notificationText: z.string().trim().min(1).max(1000).optional(),
         invites: z
           .array(
             z
               .object({
                 userId: z.number().int().positive(),
                 role: backendStreamRoleSchema.optional(),
-                label: z.string().trim().min(1).max(64).optional(),
+                label: z.string().trim().min(1).max(50).optional(),
               })
               .strict(),
           )
           .min(1)
-          .max(200)
+          .max(500)
           .optional(),
       })
-      .strict(),
+      .strict()
+      .refine(
+        (value) =>
+          value.mode !== "selected" ||
+          (value.invites !== undefined && value.invites.length > 0),
+        "invites must be non-empty when mode is 'selected'.",
+      )
+      .refine(
+        (value) =>
+          value.mode === "selected" ||
+          value.invites === undefined ||
+          value.invites.length === 0,
+        "invites may only be supplied when mode is 'selected'.",
+      ),
   }),
   op("publish_room", {
     owner: "backend",
@@ -585,17 +615,16 @@ export const controllerOperations = [
     destructive: false,
     title: "Publish pre-live room",
     description:
-      "Transition an active pre-live room to live broadcast with optional room settings.",
+      "Transition an active pre-live room to live broadcast with optional publish flags.",
     argsSchema: z
       .object({
-        title: z.string().trim().min(1).max(200).optional(),
-        description: z.string().max(4000).optional(),
-        inviteAudienceMode: z
-          .enum(["invite_all", "invite_selected", "tickets_and_selected"])
-          .optional(),
-        openStageMode: z.boolean().optional(),
         autoRecord: z.boolean().optional(),
         recordingVisibility: recordingVisibilitySchema.optional(),
+        openStageMode: z.boolean().optional(),
+        anonymousViewing: z.boolean().optional(),
+        clearHighlightsAndTranscript: z.boolean().optional(),
+        clearChat: z.boolean().optional(),
+        customNotification: z.string().trim().min(1).max(1000).optional(),
       })
       .strict(),
   }),

@@ -238,6 +238,7 @@ function validateExecuteResponse(
   raw: unknown,
   expectedCommunityHandle: string,
   expectedRoomId: string,
+  expectedOperation: string,
 ): Record<string, unknown> {
   if (!isPlainRecord(raw))
     throw new ControllerProtocolError("Unexpected TapIn controller response.");
@@ -264,6 +265,10 @@ function validateExecuteResponse(
   )
     throw new ControllerProtocolError(
       "TapIn controller community handle did not match the requested community.",
+    );
+  if (typeof raw.operation === "string" && raw.operation !== expectedOperation)
+    throw new ControllerProtocolError(
+      "TapIn controller operation did not match the requested operation.",
     );
   return raw;
 }
@@ -377,7 +382,12 @@ export function createHttpLiveController(
         },
         callOptions?.signal,
       );
-      return validateExecuteResponse(raw, communityHandle, boundRoomId);
+      return validateExecuteResponse(
+        raw,
+        communityHandle,
+        boundRoomId,
+        operation,
+      );
     },
   };
 }
@@ -557,8 +567,17 @@ export function createControllerTools(
             profile,
             fetch: fetchImpl,
           });
-          // INVARIANT: If an injected SDK adapter exposes its bound room ID, reject any mismatch
-          // before executing so a misconfigured adapter can never target a different room.
+          // INVARIANT: If an injected SDK adapter exposes its communityHandle or bound roomId,
+          // reject any mismatch before executing so a misconfigured adapter never targets
+          // another community or live room.
+          if (
+            typeof controller.communityHandle === "string" &&
+            controller.communityHandle.trim().toLowerCase() !==
+              community_handle.trim().toLowerCase()
+          )
+            throw new ControllerProtocolError(
+              "TapIn controller community handle did not match the requested community.",
+            );
           const bound = controller.getBoundRoomId?.();
           if (bound !== undefined && bound !== null && bound !== roomId)
             throw new ControllerRoomMismatchError(roomId, bound);
@@ -573,6 +592,7 @@ export function createControllerTools(
             rawResult,
             community_handle,
             roomId,
+            spec.operation,
           );
           return {
             structuredContent: result,
