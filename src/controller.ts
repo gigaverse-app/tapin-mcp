@@ -265,8 +265,8 @@ function validateControllerState(
   // operations and discard retired state keys (top-level and nested room) so
   // older servers during rolling updates cannot resurrect retired capabilities.
   const sanitized = stripRetiredStateFields(raw);
-  sanitized.capabilities = capabilities.filter((entry) =>
-    isControllerOperationName(entry),
+  sanitized.capabilities = Array.from(
+    new Set(capabilities.filter((entry) => isControllerOperationName(entry))),
   );
   if (isPlainRecord(sanitized.room)) {
     sanitized.room = stripRetiredStateFields(sanitized.room);
@@ -310,7 +310,15 @@ function validateExecuteResponse(
     throw new ControllerProtocolError(
       "TapIn controller operation did not match the requested operation.",
     );
-  return raw;
+  const sanitized = stripRetiredStateFields(raw);
+  if (isPlainRecord(sanitized.result)) {
+    const cleanedResult = stripRetiredStateFields(sanitized.result);
+    if (isPlainRecord(cleanedResult.room)) {
+      cleanedResult.room = stripRetiredStateFields(cleanedResult.room);
+    }
+    sanitized.result = cleanedResult;
+  }
+  return sanitized;
 }
 
 const maxErrorInspectBytes = 4096;

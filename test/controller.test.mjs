@@ -1912,6 +1912,7 @@ test("filters retired capabilities and practiceMode from older rolling-update ge
       "cancel_stage_invitation",
       "remove_from_stage",
       "mute_participant",
+      "mute_participant",
       "unmute_participant",
       "unmute_chat",
       "publish_room",
@@ -2012,4 +2013,39 @@ test("filters retired capabilities and practiceMode from older rolling-update ge
     sdkRes.content[0].text,
     /unmute_participant|enable_practice_mode|practiceMode|practice_mode/,
   );
+
+  // 4. POST execute responses (e.g., live_publish_room) also discard legacy practiceMode while preserving allowed neighbors
+  const { call: postCall } = await connect(t, {
+    respond: () =>
+      Response.json({
+        roomId,
+        communityHandle: "acme",
+        operation: "publish_room",
+        practiceMode: true,
+        result: {
+          roomMode: "live",
+          practiceMode: true,
+          practice_mode: true,
+          room: {
+            roomId,
+            title: "Friday Live",
+            roomMode: "live",
+            practiceMode: true,
+          },
+        },
+      }),
+  });
+  const publishRes = await postCall("live_publish_room", {
+    community_handle: "acme",
+    roomId,
+    autoRecord: true,
+  });
+  assert.ok(!publishRes.isError);
+  assert.equal("practiceMode" in publishRes.structuredContent, false);
+  assert.equal("practiceMode" in publishRes.structuredContent.result, false);
+  assert.equal("practice_mode" in publishRes.structuredContent.result, false);
+  assert.equal("practiceMode" in publishRes.structuredContent.result.room, false);
+  assert.equal(publishRes.structuredContent.result.roomMode, "live");
+  assert.equal(publishRes.structuredContent.result.room.title, "Friday Live");
+  assert.doesNotMatch(publishRes.content[0].text, /practiceMode|practice_mode/);
 });
