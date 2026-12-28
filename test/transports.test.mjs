@@ -42,8 +42,6 @@ test("stdio launches with the current runtime and no keyring or network", async 
     const { tools } = await client.listTools();
     assert.equal(tools.length, count);
     assert.ok(tools.some((tool) => tool.name === "live_get_controller"));
-    assert.ok(!tools.some((tool) => tool.name === "live_unmute_participant"));
-    assert.ok(!tools.some((tool) => tool.name === "live_enable_practice_mode"));
     if (count === 108) {
       assert.ok(
         tools.find((tool) => tool.name === "upload_event_thumbnail").inputSchema

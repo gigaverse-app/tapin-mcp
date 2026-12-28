@@ -183,20 +183,6 @@ function normalizeResponseKey(key: string): string {
   return key.toLowerCase().replace(/[_-]/g, "");
 }
 
-// Normalized retired state fields discarded at the client boundary during rolling updates.
-const retiredStateKeys = new Set(["practicemode"]);
-
-function stripRetiredStateFields(
-  record: Record<string, unknown>,
-): Record<string, unknown> {
-  const cleaned: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(record)) {
-    if (retiredStateKeys.has(normalizeResponseKey(key))) continue;
-    cleaned[key] = value;
-  }
-  return cleaned;
-}
-
 // INVARIANT: Live controller responses never expose controllerContext, media/chat tokens,
 // RTMP stream credentials, or private keys at ANY nesting depth (iterative traversal,
 // no depth cutoff, cycle-safe via WeakSet). Fail closed on any occurrence.
@@ -261,17 +247,7 @@ function validateControllerState(
     raw.room.roomId !== roomId
   )
     throw new ControllerRoomMismatchError(roomId, raw.room.roomId);
-  // INVARIANT: Filter state at the client boundary against current allowlisted
-  // operations and discard retired state keys (top-level and nested room) so
-  // older servers during rolling updates cannot resurrect retired capabilities.
-  const sanitized = stripRetiredStateFields(raw);
-  sanitized.capabilities = Array.from(
-    new Set(capabilities.filter((entry) => isControllerOperationName(entry))),
-  );
-  if (isPlainRecord(sanitized.room)) {
-    sanitized.room = stripRetiredStateFields(sanitized.room);
-  }
-  return sanitized as LiveControllerState;
+  return raw as LiveControllerState;
 }
 
 function validateExecuteResponse(
@@ -310,15 +286,7 @@ function validateExecuteResponse(
     throw new ControllerProtocolError(
       "TapIn controller operation did not match the requested operation.",
     );
-  const sanitized = stripRetiredStateFields(raw);
-  if (isPlainRecord(sanitized.result)) {
-    const cleanedResult = stripRetiredStateFields(sanitized.result);
-    if (isPlainRecord(cleanedResult.room)) {
-      cleanedResult.room = stripRetiredStateFields(cleanedResult.room);
-    }
-    sanitized.result = cleanedResult;
-  }
-  return sanitized;
+  return raw;
 }
 
 const maxErrorInspectBytes = 4096;
