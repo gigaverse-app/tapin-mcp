@@ -1900,3 +1900,116 @@ test("MCP tools/list preserves mic-offer/chat guidance and retires unmute_partic
   assert.equal(roByName.has("live_enable_practice_mode"), false);
   assert.equal(roByName.has("live_invite_to_stage"), false);
 });
+
+test("filters retired capabilities and practiceMode from older rolling-update getState responses while preserving allowed neighbors", async (t) => {
+  const legacyState = {
+    ...baseState,
+    practiceMode: true,
+    practice_mode: true,
+    capabilities: [
+      "list_participants",
+      "invite_to_stage",
+      "cancel_stage_invitation",
+      "remove_from_stage",
+      "mute_participant",
+      "unmute_participant",
+      "unmute_chat",
+      "publish_room",
+      "enable_practice_mode",
+      "authorize_ai_write",
+      "legacy_removed_op",
+    ],
+    room: {
+      roomId,
+      title: "Friday Live",
+      roomMode: "live",
+      openStageMode: false,
+      practiceMode: true,
+      practice_mode: true,
+    },
+  };
+
+  const expectedCapabilities = [
+    "list_participants",
+    "invite_to_stage",
+    "cancel_stage_invitation",
+    "remove_from_stage",
+    "mute_participant",
+    "unmute_chat",
+    "publish_room",
+  ];
+
+  // 1. Direct HTTP controller client boundary (getState + hasCapability)
+  const httpController = createHttpLiveController({
+    communityHandle: "acme",
+    roomId,
+    grant: { access: "full", apiKey: "fake-key" },
+    profile: "dev",
+    fetch: async () => Response.json(legacyState),
+  });
+  const directState = await httpController.getState();
+  assert.deepEqual(directState.capabilities, expectedCapabilities);
+  assert.equal("practiceMode" in directState, false);
+  assert.equal("practice_mode" in directState, false);
+  assert.equal("practiceMode" in directState.room, false);
+  assert.equal("practice_mode" in directState.room, false);
+  assert.equal(directState.title, "Friday Live");
+  assert.equal(directState.roomMode, "live");
+  assert.equal(directState.openStageMode, false);
+  assert.equal(directState.room.title, "Friday Live");
+  assert.equal(directState.room.roomId, roomId);
+  assert.equal(httpController.hasCapability("invite_to_stage"), true);
+  assert.equal(httpController.hasCapability("mute_participant"), true);
+  assert.equal(httpController.hasCapability("unmute_participant"), false);
+  assert.equal(httpController.hasCapability("enable_practice_mode"), false);
+  assert.equal(httpController.hasCapability("authorize_ai_write"), false);
+
+  // 2. MCP live_get_controller over default HTTP transport
+  const { call } = await connect(t, {
+    respond: () => Response.json(legacyState),
+  });
+  const mcpRes = await call("live_get_controller", {
+    community_handle: "acme",
+    roomId,
+  });
+  assert.ok(!mcpRes.isError);
+  assert.deepEqual(mcpRes.structuredContent.capabilities, expectedCapabilities);
+  assert.equal("practiceMode" in mcpRes.structuredContent, false);
+  assert.equal("practice_mode" in mcpRes.structuredContent, false);
+  assert.equal("practiceMode" in mcpRes.structuredContent.room, false);
+  assert.equal(mcpRes.structuredContent.title, "Friday Live");
+  assert.equal(mcpRes.structuredContent.participants.length, 2);
+  assert.doesNotMatch(
+    mcpRes.content[0].text,
+    /unmute_participant|enable_practice_mode|authorize_ai_write|practiceMode|practice_mode/,
+  );
+
+  // 3. MCP live_get_controller over an injected SDK adapter returning legacy state
+  const { call: sdkCall } = await connect(t, {
+    options: {
+      liveController: ({ communityHandle, roomId: boundRoom }) => ({
+        communityHandle,
+        getBoundRoomId: () => boundRoom ?? null,
+        async getState() {
+          return legacyState;
+        },
+        async execute() {
+          throw new Error("not called");
+        },
+      }),
+    },
+  });
+  const sdkRes = await sdkCall("live_get_controller", {
+    community_handle: "acme",
+    roomId,
+  });
+  assert.ok(!sdkRes.isError);
+  assert.deepEqual(sdkRes.structuredContent.capabilities, expectedCapabilities);
+  assert.equal("practiceMode" in sdkRes.structuredContent, false);
+  assert.equal("practiceMode" in sdkRes.structuredContent.room, false);
+  assert.equal(sdkRes.structuredContent.room.title, "Friday Live");
+  assert.doesNotMatch(
+    sdkRes.content[0].text,
+    /unmute_participant|enable_practice_mode|practiceMode|practice_mode/,
+  );
+});
