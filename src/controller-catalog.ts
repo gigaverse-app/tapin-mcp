@@ -322,6 +322,7 @@ export interface ControllerOperationDefinition {
   readonly owner: ControllerOperationOwner;
   readonly access: ControllerAccess;
   readonly destructive: boolean;
+  readonly unsupported?: boolean;
   readonly title: string;
   readonly description: string;
   readonly argsSchema: z.ZodObject<z.ZodRawShape>;
@@ -469,6 +470,7 @@ export const controllerOperations = [
     owner: "backend",
     access: "full",
     destructive: false,
+    unsupported: true,
     title: "Unmute live participant (unsupported)",
     description:
       "Unsupported on TapIn live rooms (kept for compatibility). Does not send an unmute request and must never be used to give mic: use live_invite_to_stage to give mic to an audience participant; an already-muted speaker restores their own mic themselves.",
@@ -803,7 +805,12 @@ export const controllerOperations = [
           .describe(
             "Conditional: optional parent message ID for a thread reply only when thread replies are enabled on the live room (prefer replyTo for quoted replies).",
           ),
-        showInChannel: z.boolean().optional(),
+        showInChannel: z
+          .boolean()
+          .optional()
+          .describe(
+            "Conditional (thread replies only; requires parentId): also post the thread reply to the main live chat channel.",
+          ),
         attachments: z.array(chatAttachmentInputSchema).min(1).max(5).optional(),
         mentionedUserIds: z.array(mentionedUserIdSchema).max(20).optional(),
       })

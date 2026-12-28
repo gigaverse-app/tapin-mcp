@@ -687,7 +687,7 @@ function buildOperationTool(
   let description =
     spec.description +
     " Requires the exact roomId from live_get_controller (never rolls over to a replacement room).";
-  if (!read)
+  if (!read && !("unsupported" in spec && spec.unsupported))
     description +=
       " Confirm the target and changes with the user before calling.";
   return {

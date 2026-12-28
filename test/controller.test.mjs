@@ -1791,6 +1791,10 @@ test("MCP tools/list exposes accurate mic-offer, unsupported unmute, and conditi
   assert.ok(revokeMic, "live_remove_from_stage tool must remain present");
   assert.match(revokeMic.description ?? "", /Revoke mic/i);
 
+  const mute = byName.get("live_mute_participant");
+  assert.ok(mute, "live_mute_participant tool must remain present");
+  assert.match(mute.description ?? "", /restore their own mic/i);
+
   const unmute = byName.get("live_unmute_participant");
   assert.ok(unmute, "live_unmute_participant tool must remain present for compatibility");
   assert.match(unmute.description ?? "", /Unsupported/i);
@@ -1799,6 +1803,10 @@ test("MCP tools/list exposes accurate mic-offer, unsupported unmute, and conditi
   assert.match(unmute.description ?? "", /live_invite_to_stage/);
   assert.match(unmute.description ?? "", /restores their own mic/i);
   assert.doesNotMatch(unmute.description ?? "", /Allow or request/i);
+  assert.doesNotMatch(
+    unmute.description ?? "",
+    /Confirm the target and changes with the user before calling/i,
+  );
 
   const sendChat = byName.get("live_send_chat");
   assert.ok(sendChat, "live_send_chat tool must remain present");
@@ -1807,6 +1815,10 @@ test("MCP tools/list exposes accurate mic-offer, unsupported unmute, and conditi
   const sendChatProps = sendChat.inputSchema?.properties ?? {};
   assert.match(sendChatProps.replyTo?.description ?? "", /Preferred.*quote-reply/i);
   assert.match(sendChatProps.parentId?.description ?? "", /Conditional.*prefer replyTo/i);
+  assert.match(
+    sendChatProps.showInChannel?.description ?? "",
+    /Conditional.*requires parentId/i,
+  );
 
   const getThread = byName.get("live_get_thread_replies");
   assert.ok(getThread, "live_get_thread_replies tool must remain present");
