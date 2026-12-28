@@ -163,6 +163,11 @@ All live write tools are hidden and refused for read-only grants. Destructive ac
 
 </details>
 
+> **Stage/Mic & Live Chat Behavior Notes**
+> - **Give mic / Cancel mic offer / Revoke mic:** On web and mobile, **"Give mic"** is `live_invite_to_stage` (sends a stage/mic offer that the audience participant accepts on their device), **"Cancel mic offer"** is `live_cancel_stage_invitation`, and **"Revoke mic"** is `live_remove_from_stage`.
+> - **`live_unmute_participant` is unsupported:** Kept for compatibility only — TapIn live rooms do not support remote unmute requests. Never call `live_unmute_participant` to give mic (use `live_invite_to_stage`); an already-muted on-stage speaker restores their own microphone themselves.
+> - **Prefer quoted replies over conditional thread replies:** Use `replyTo` on `live_send_chat` for quoted replies. Thread replies (`parentId` on `live_send_chat`, and `live_get_thread_replies`) are conditional and only succeed when thread replies are enabled on the live room.
+
 <details open>
 <summary><strong>Communities &amp; Members (2 read-only tools)</strong></summary>
 

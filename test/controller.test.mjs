@@ -1772,3 +1772,54 @@ test("provides named recovery hints for disabled threads and uploads without lea
   assert.match(sdkUploadDisabled.content[0].text, /attachment uploads are not enabled/);
   assert.doesNotMatch(sdkUploadDisabled.content[0].text, /SECRET_MARKER_6/);
 });
+
+test("MCP tools/list exposes accurate mic-offer, unsupported unmute, and conditional thread-reply guidance", async (t) => {
+  const { client } = await connect(t, { access: "full" });
+  const { tools } = await client.listTools();
+  const byName = new Map(tools.map((tool) => [tool.name, tool]));
+
+  const invite = byName.get("live_invite_to_stage");
+  assert.ok(invite, "live_invite_to_stage tool must remain present");
+  assert.match(invite.description ?? "", /Give mic on web and mobile/i);
+  assert.match(invite.description ?? "", /accepts/i);
+
+  const cancelOffer = byName.get("live_cancel_stage_invitation");
+  assert.ok(cancelOffer, "live_cancel_stage_invitation tool must remain present");
+  assert.match(cancelOffer.description ?? "", /Cancel mic offer/i);
+
+  const revokeMic = byName.get("live_remove_from_stage");
+  assert.ok(revokeMic, "live_remove_from_stage tool must remain present");
+  assert.match(revokeMic.description ?? "", /Revoke mic/i);
+
+  const unmute = byName.get("live_unmute_participant");
+  assert.ok(unmute, "live_unmute_participant tool must remain present for compatibility");
+  assert.match(unmute.description ?? "", /Unsupported/i);
+  assert.match(unmute.description ?? "", /does not send an unmute request/i);
+  assert.match(unmute.description ?? "", /never be used to give mic/i);
+  assert.match(unmute.description ?? "", /live_invite_to_stage/);
+  assert.match(unmute.description ?? "", /restores their own mic/i);
+  assert.doesNotMatch(unmute.description ?? "", /Allow or request/i);
+
+  const sendChat = byName.get("live_send_chat");
+  assert.ok(sendChat, "live_send_chat tool must remain present");
+  assert.match(sendChat.description ?? "", /Prefer replyTo for quoted replies/i);
+  assert.match(sendChat.description ?? "", /thread replies.*conditional/i);
+  const sendChatProps = sendChat.inputSchema?.properties ?? {};
+  assert.match(sendChatProps.replyTo?.description ?? "", /Preferred.*quote-reply/i);
+  assert.match(sendChatProps.parentId?.description ?? "", /Conditional.*prefer replyTo/i);
+
+  const getThread = byName.get("live_get_thread_replies");
+  assert.ok(getThread, "live_get_thread_replies tool must remain present");
+  assert.match(getThread.description ?? "", /Conditional/i);
+  assert.match(getThread.description ?? "", /prefer quoted replies via replyTo/i);
+  const getThreadProps = getThread.inputSchema?.properties ?? {};
+  assert.match(getThreadProps.parentId?.description ?? "", /conditional thread replies/i);
+
+  // Read-only grant exposes conditional thread-reply reader while keeping write mic tools hidden.
+  const { client: roClient } = await connect(t, { access: "read-only" });
+  const { tools: roTools } = await roClient.listTools();
+  const roByName = new Map(roTools.map((tool) => [tool.name, tool]));
+  assert.match(roByName.get("live_get_thread_replies")?.description ?? "", /Conditional/i);
+  assert.equal(roByName.has("live_unmute_participant"), false);
+  assert.equal(roByName.has("live_invite_to_stage"), false);
+});

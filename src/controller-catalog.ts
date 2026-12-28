@@ -413,18 +413,18 @@ export const controllerOperations = [
     owner: "backend",
     access: "full",
     destructive: false,
-    title: "Invite participant to stage",
+    title: "Give mic (invite participant to stage)",
     description:
-      "Invite an audience participant to join the live stage without interrupting the host broadcast.",
+      "Give mic on web and mobile: invite an audience participant to join the live stage (the audience member accepts on their device to take the mic) without interrupting the host broadcast.",
     argsSchema: participantArgsSchema,
   }),
   op("cancel_stage_invitation", {
     owner: "backend",
     access: "full",
     destructive: false,
-    title: "Cancel stage invitation",
+    title: "Cancel mic offer (cancel stage invitation)",
     description:
-      "Cancel a pending stage invitation for a participant in the live room.",
+      "Cancel mic offer: withdraw a pending stage/mic invitation for a participant in the live room.",
     argsSchema: participantArgsSchema,
   }),
   op("approve_stage_request", {
@@ -447,8 +447,9 @@ export const controllerOperations = [
     owner: "backend",
     access: "full",
     destructive: true,
-    title: "Remove participant from stage",
-    description: "Move a speaker off the live stage back to the audience.",
+    title: "Revoke mic (remove participant from stage)",
+    description:
+      "Revoke mic: move a speaker off the live stage back to the audience, revoking their stage and microphone access.",
     argsSchema: participantArgsSchema,
   }),
 
@@ -460,15 +461,17 @@ export const controllerOperations = [
     access: "full",
     destructive: false,
     title: "Mute live participant",
-    description: "Mute a participant's microphone in the live room.",
+    description:
+      "Mute an on-stage speaker's microphone in the live room. Already-muted speakers restore their own mic on their device.",
     argsSchema: participantArgsSchema,
   }),
   op("unmute_participant", {
     owner: "backend",
     access: "full",
     destructive: false,
-    title: "Unmute live participant",
-    description: "Allow or request a participant to unmute in the live room.",
+    title: "Unmute live participant (unsupported)",
+    description:
+      "Unsupported on TapIn live rooms (kept for compatibility). Does not send an unmute request and must never be used to give mic: use live_invite_to_stage to give mic to an audience participant; an already-muted speaker restores their own mic themselves.",
     argsSchema: participantArgsSchema,
   }),
   op("remove_participant", {
@@ -721,13 +724,13 @@ export const controllerOperations = [
     owner: "ai",
     access: "read",
     destructive: false,
-    title: "Get live chat thread replies",
+    title: "Get live chat thread replies (conditional)",
     description:
-      "Read thread replies for a parent message in the active live room when thread replies are enabled. Pass nextCursor as cursor to fetch another page.",
+      "Conditional: read thread replies for a parent message only when thread replies are enabled on the live room (prefer quoted replies via replyTo on live_send_chat). Pass nextCursor as cursor to fetch another page.",
     argsSchema: z
       .object({
         parentId: messageIdSchema.describe(
-          "Parent message ID for thread replies (distinct from quoted replyTo messages).",
+          "Parent message ID for conditional thread replies (only available when thread replies are enabled; prefer quoted replies via replyTo).",
         ),
         limit: listLimit100Schema.optional(),
         cursor: cursorSchema.optional(),
@@ -786,19 +789,19 @@ export const controllerOperations = [
     destructive: false,
     title: "Send live chat message",
     description:
-      "Post a chat message in the active live room as the authorized creator. Use replyTo for a quoted reply; parentId creates a thread reply only when thread replies are enabled. Slash or bang commands are refused.",
+      "Post a chat message in the active live room as the authorized creator. Prefer replyTo for quoted replies; thread replies via parentId are conditional and only work when thread replies are enabled on the live room. Slash or bang commands are refused.",
     argsSchema: z
       .object({
         text: safeChatTextSchema.optional(),
         replyTo: messageIdSchema
           .optional()
           .describe(
-            "Optional message ID to quote-reply to (distinct from thread replies).",
+            "Preferred: optional message ID to quote-reply to (distinct from conditional thread replies).",
           ),
         parentId: messageIdSchema
           .optional()
           .describe(
-            "Optional parent message ID for a thread reply when thread replies are enabled.",
+            "Conditional: optional parent message ID for a thread reply only when thread replies are enabled on the live room (prefer replyTo for quoted replies).",
           ),
         showInChannel: z.boolean().optional(),
         attachments: z.array(chatAttachmentInputSchema).min(1).max(5).optional(),

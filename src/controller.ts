@@ -369,7 +369,7 @@ function recoveryHintText(
   if (recoveryClass === "thread_replies_disabled") {
     return operation === "send_chat"
       ? " Thread replies are not enabled for this live room. Retry with replyTo for a quoted reply (without parentId), or send a standard chat message."
-      : " Thread replies are not enabled for this live room.";
+      : " Thread replies are not enabled for this live room. Use live_get_chat to read live chat messages and quoted replies.";
   }
   if (recoveryClass === "nested_thread_reply") {
     return " Nested thread replies are not supported. Pass a top-level message ID as parentId.";
