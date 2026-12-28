@@ -322,7 +322,6 @@ export interface ControllerOperationDefinition {
   readonly owner: ControllerOperationOwner;
   readonly access: ControllerAccess;
   readonly destructive: boolean;
-  readonly unsupported?: boolean;
   readonly title: string;
   readonly description: string;
   readonly argsSchema: z.ZodObject<z.ZodRawShape>;
@@ -455,7 +454,7 @@ export const controllerOperations = [
   }),
 
   // =========================================================================
-  // Backend: participant moderation & roles (8)
+  // Backend: participant moderation & roles (7)
   // =========================================================================
   op("mute_participant", {
     owner: "backend",
@@ -464,16 +463,6 @@ export const controllerOperations = [
     title: "Mute live participant",
     description:
       "Mute an on-stage speaker's microphone in the live room. Already-muted speakers restore their own mic on their device.",
-    argsSchema: participantArgsSchema,
-  }),
-  op("unmute_participant", {
-    owner: "backend",
-    access: "full",
-    destructive: false,
-    unsupported: true,
-    title: "Unmute live participant (unsupported)",
-    description:
-      "Unsupported on TapIn live rooms (kept for compatibility). Does not send an unmute request and must never be used to give mic: use live_invite_to_stage to give mic to an audience participant; an already-muted speaker restores their own mic themselves.",
     argsSchema: participantArgsSchema,
   }),
   op("remove_participant", {
@@ -533,7 +522,7 @@ export const controllerOperations = [
   }),
 
   // =========================================================================
-  // Backend: room settings, recording, RTMP, invites, lifecycle (11)
+  // Backend: room settings, recording, RTMP, invites, lifecycle (10)
   // =========================================================================
   op("set_open_stage", {
     owner: "backend",
@@ -672,14 +661,6 @@ export const controllerOperations = [
         customNotification: z.string().trim().min(1).max(1000).optional(),
       })
       .strict(),
-  }),
-  op("enable_practice_mode", {
-    owner: "backend",
-    access: "full",
-    destructive: false,
-    title: "Enable practice mode",
-    description: "Enable practice mode on the active live room.",
-    argsSchema: emptyArgsSchema,
   }),
   op("end_room", {
     owner: "backend",

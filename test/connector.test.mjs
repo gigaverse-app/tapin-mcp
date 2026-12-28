@@ -67,7 +67,7 @@ test("read-only grants hide and deny writes even if the client cached a full cat
 test("full catalog, encoded cursor, safe path and request headers", async (t) => {
   const { client, call, calls } = await connect(t);
   const { tools } = await client.listTools();
-  assert.equal(tools.length, 110);
+  assert.equal(tools.length, 108);
   assert.equal(
     tools.find((x) => x.name === "delete_event").annotations.destructiveHint,
     true,

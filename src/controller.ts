@@ -61,7 +61,6 @@ export interface LiveControllerState {
   roomMode?: string;
   openStageMode?: boolean;
   anonymousViewing?: boolean;
-  practiceMode?: boolean;
   inviteAudienceMode?: string;
   isRecording?: boolean;
   recordingVisibility?: string;
@@ -687,7 +686,7 @@ function buildOperationTool(
   let description =
     spec.description +
     " Requires the exact roomId from live_get_controller (never rolls over to a replacement room).";
-  if (!read && !("unsupported" in spec && spec.unsupported))
+  if (!read)
     description +=
       " Confirm the target and changes with the user before calling.";
   return {

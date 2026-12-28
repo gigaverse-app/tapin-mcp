@@ -20,7 +20,7 @@
   <p>
     <a href="#quick-start">Quick Start</a> &nbsp;&middot;&nbsp;
     <a href="#what-you-can-ask">Examples</a> &nbsp;&middot;&nbsp;
-    <a href="#available-tools">110 Tools</a> &nbsp;&middot;&nbsp;
+    <a href="#available-tools">108 Tools</a> &nbsp;&middot;&nbsp;
     <a href="#access-levels--security">Security</a> &nbsp;&middot;&nbsp;
     <a href="#cli-reference">CLI</a> &nbsp;&middot;&nbsp;
     <a href="#embedding--hosting">SDK</a>
@@ -112,7 +112,7 @@ You choose the access level when approving the connection in your browser. You c
 | Access level | Tools | Capabilities |
 | :--- | ---: | :--- |
 | **Read-only** | `43` | Read communities, past & scheduled events, recaps, chapters, clips, soundbites, recordings, chat, transcripts, members, participants, registrations & ticket holders, plus inspect active live rooms (participants, chat, widgets, polls, Q&A, showcase, AI controls, live transcript & guidelines) |
-| **Full** | `110` | Everything in Read-only, plus create short links, schedule/edit/cancel events, upload/select/delete thumbnails & covers, delete past events, and control active live sessions (stage, moderation, roles, settings, recording, RTMP, chat, widgets, polls, fact-check, Q&A, showcase, AI controls & guidelines) |
+| **Full** | `108` | Everything in Read-only, plus create short links, schedule/edit/cancel events, upload/select/delete thumbnails & covers, delete past events, and control active live sessions (stage, moderation, roles, settings, recording, RTMP, chat, widgets, polls, fact-check, Q&A, showcase, AI controls & guidelines) |
 
 ### How authentication stays safe
 
@@ -149,14 +149,14 @@ Call `live_get_controller` first to inspect the active live room and obtain its 
 </details>
 
 <details>
-<summary><strong>Live Session Controller — Full Access (54 write tools)</strong></summary>
+<summary><strong>Live Session Controller — Full Access (52 write tools)</strong></summary>
 
 All live write tools are hidden and refused for read-only grants. Destructive actions (`live_remove_from_stage`, `live_remove_participant`, `live_remove_host`, `live_stop_rtmp`, `live_end_room`, `live_delete_message`, `live_dismiss_widget`) advertise `destructiveHint: true`.
 
 | Category | Tools |
 | :--- | :--- |
-| **Stage & Participants** | `live_invite_to_stage`, `live_cancel_stage_invitation`, `live_approve_stage_request`, `live_decline_stage_request`, `live_remove_from_stage`, `live_mute_participant`, `live_unmute_participant`, `live_remove_participant`, `live_mute_chat`, `live_unmute_chat`, `live_add_host`, `live_remove_host`, `live_change_role` |
-| **Room Settings, Recording, RTMP & Lifecycle** | `live_set_open_stage`, `live_set_anonymous_viewing`, `live_update_room`, `live_start_recording`, `live_set_recording_visibility`, `live_start_rtmp`, `live_stop_rtmp`, `live_invite_members`, `live_publish_room`, `live_enable_practice_mode`, `live_end_room` |
+| **Stage & Participants** | `live_invite_to_stage`, `live_cancel_stage_invitation`, `live_approve_stage_request`, `live_decline_stage_request`, `live_remove_from_stage`, `live_mute_participant`, `live_remove_participant`, `live_mute_chat`, `live_unmute_chat`, `live_add_host`, `live_remove_host`, `live_change_role` |
+| **Room Settings, Recording, RTMP & Lifecycle** | `live_set_open_stage`, `live_set_anonymous_viewing`, `live_update_room`, `live_start_recording`, `live_set_recording_visibility`, `live_start_rtmp`, `live_stop_rtmp`, `live_invite_members`, `live_publish_room`, `live_end_room` |
 | **Live Chat & Moderation** | `live_send_chat`, `live_upload_chat_attachment`, `live_edit_message`, `live_delete_message`, `live_flag_message`, `live_heart_message`, `live_unheart_message`, `live_pin_message`, `live_unpin_message`, `live_feature_message`, `live_unfeature_message` |
 | **Widgets, Polls, Fact-Check, Soundbites & Sports** | `live_pin_widget`, `live_unpin_widget`, `live_dismiss_widget`, `live_set_widget_expiry`, `live_generate_poll`, `live_create_poll`, `live_reopen_poll`, `live_fact_check`, `live_create_soundbite`, `live_publish_sports_card` |
 | **Q&A, Showcase, AI Controls & Guidelines** | `live_update_qna_question`, `live_update_qna_stage`, `live_push_showcase`, `live_activate_showcase_item`, `live_deactivate_showcase_item`, `live_update_ai_controls`, `live_preview_guidelines`, `live_update_guidelines`, `live_invite_onboarding_assistant` |
@@ -165,7 +165,7 @@ All live write tools are hidden and refused for read-only grants. Destructive ac
 
 > **Stage/Mic & Live Chat Behavior Notes**
 > - **Give mic / Cancel mic offer / Revoke mic:** On web and mobile, **"Give mic"** is `live_invite_to_stage` (sends a stage/mic offer that the audience participant accepts on their device), **"Cancel mic offer"** is `live_cancel_stage_invitation`, and **"Revoke mic"** is `live_remove_from_stage`.
-> - **`live_unmute_participant` is unsupported:** Kept for compatibility only — TapIn live rooms do not support remote unmute requests. Never call `live_unmute_participant` to give mic (use `live_invite_to_stage`); an already-muted on-stage speaker restores their own microphone themselves.
+> - **No remote unmute tool:** TapIn live rooms do not support remote unmute requests. Use `live_invite_to_stage` to give an audience participant a mic; an already-muted on-stage speaker restores their own microphone themselves.
 > - **Prefer quoted replies over conditional thread replies:** Use `replyTo` on `live_send_chat` for quoted replies. Thread replies (`parentId` on `live_send_chat`, and `live_get_thread_replies`) are conditional and only succeed when thread replies are enabled on the live room.
 
 <details open>
@@ -248,7 +248,7 @@ tapin-mcp [command] [options]
 | Flag | Description |
 | :--- | :--- |
 | `--profile <prd\|stg\|dev>` | TapIn environment to target (default: `prd`) |
-| `--access <read-only\|full>` | Restrict the exposed tool catalog (`read-only`: 43 tools, `full`: 110 tools) |
+| `--access <read-only\|full>` | Restrict the exposed tool catalog (`read-only`: 43 tools, `full`: 108 tools) |
 | `--pat` | Authenticate using `TAPIN_API_KEY_FILE` (or `TAPIN_API_KEY`) instead of OS keychain |
 | `-v`, `--version` | Print the installed version |
 | `-h`, `--help` | Show CLI usage and examples |

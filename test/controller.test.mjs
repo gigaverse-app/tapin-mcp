@@ -8,8 +8,14 @@ import {
 import { generateKeyPair, SignJWT } from "jose";
 import {
   controllerOperations,
+  createHttpLiveController,
   createServer,
+  isControllerOperationName,
 } from "../dist/index.js";
+import {
+  ControllerProtocolError,
+  createControllerTools,
+} from "../dist/controller.js";
 import { createHandler } from "../dist/http.js";
 
 const roomId = "uid_live_42";
@@ -72,7 +78,6 @@ const baseState = {
   roomMode: "live",
   openStageMode: false,
   anonymousViewing: false,
-  practiceMode: false,
   inviteAudienceMode: "invite_all",
   isRecording: false,
   recordingVisibility: "all_members",
@@ -190,7 +195,7 @@ test("shared creator live workflow works end-to-end via real MCP calls with exac
   }
 });
 
-test("read-only grants expose only read live tools and deny all 54 live write tools without network calls", async (t) => {
+test("read-only grants expose only read live tools and deny all 52 live write tools without network calls", async (t) => {
   const { client, call, calls } = await connect(t, { access: "read-only" });
   const { tools } = await client.listTools();
   const liveTools = tools.filter((tool) => tool.name.startsWith("live_"));
@@ -1054,7 +1059,20 @@ test("Streamable HTTP hosted handler serves live controller tools with OAuth sco
       fetch: (url, init) => handle(new Request(url, init)),
     }),
   );
-  assert.equal((await fullClient.listTools()).tools.length, 110);
+  const fullTools = (await fullClient.listTools()).tools;
+  assert.equal(fullTools.length, 108);
+  assert.ok(!fullTools.some((tool) => tool.name === "live_unmute_participant"));
+  assert.ok(!fullTools.some((tool) => tool.name === "live_enable_practice_mode"));
+  const retiredUnmuteHttp = await fullClient.callTool({
+    name: "live_unmute_participant",
+    arguments: { community_handle: "acme", roomId, participantId: "viewer_2" },
+  });
+  assert.equal(retiredUnmuteHttp.isError, true);
+  const retiredPracticeHttp = await fullClient.callTool({
+    name: "live_enable_practice_mode",
+    arguments: { community_handle: "acme", roomId },
+  });
+  assert.equal(retiredPracticeHttp.isError, true);
   const invited = await fullClient.callTool({
     name: "live_invite_to_stage",
     arguments: {
@@ -1147,7 +1165,6 @@ test("every allowlisted live controller operation maps cleanly to POST /v1/commu
     decline_stage_request: { participantId: "p1" },
     remove_from_stage: { participantId: "p1" },
     mute_participant: { participantId: "p1" },
-    unmute_participant: { participantId: "p1" },
     remove_participant: { participantId: "p1" },
     mute_chat: { participantId: "p1" },
     unmute_chat: { participantId: "p1" },
@@ -1173,7 +1190,6 @@ test("every allowlisted live controller operation maps cleanly to POST /v1/commu
       clearChat: false,
       customNotification: "We are live!",
     },
-    enable_practice_mode: {},
     end_room: {},
     get_chat: { limit: 20 },
     get_message: { messageId: "m1" },
@@ -1773,11 +1789,15 @@ test("provides named recovery hints for disabled threads and uploads without lea
   assert.doesNotMatch(sdkUploadDisabled.content[0].text, /SECRET_MARKER_6/);
 });
 
-test("MCP tools/list exposes accurate mic-offer, unsupported unmute, and conditional thread-reply guidance", async (t) => {
-  const { client } = await connect(t, { access: "full" });
+test("MCP tools/list preserves mic-offer/chat guidance and retires unmute_participant and enable_practice_mode from listing, call, and raw dispatch", async (t) => {
+  const { client, call, calls } = await connect(t, { access: "full" });
   const { tools } = await client.listTools();
   const byName = new Map(tools.map((tool) => [tool.name, tool]));
+  const liveTools = tools.filter((tool) => tool.name.startsWith("live_"));
+  assert.equal(tools.length, 108);
+  assert.equal(liveTools.length, 78);
 
+  // Preserved tools and accurate descriptions
   const invite = byName.get("live_invite_to_stage");
   assert.ok(invite, "live_invite_to_stage tool must remain present");
   assert.match(invite.description ?? "", /Give mic on web and mobile/i);
@@ -1795,18 +1815,8 @@ test("MCP tools/list exposes accurate mic-offer, unsupported unmute, and conditi
   assert.ok(mute, "live_mute_participant tool must remain present");
   assert.match(mute.description ?? "", /restore their own mic/i);
 
-  const unmute = byName.get("live_unmute_participant");
-  assert.ok(unmute, "live_unmute_participant tool must remain present for compatibility");
-  assert.match(unmute.description ?? "", /Unsupported/i);
-  assert.match(unmute.description ?? "", /does not send an unmute request/i);
-  assert.match(unmute.description ?? "", /never be used to give mic/i);
-  assert.match(unmute.description ?? "", /live_invite_to_stage/);
-  assert.match(unmute.description ?? "", /restores their own mic/i);
-  assert.doesNotMatch(unmute.description ?? "", /Allow or request/i);
-  assert.doesNotMatch(
-    unmute.description ?? "",
-    /Confirm the target and changes with the user before calling/i,
-  );
+  assert.ok(byName.has("live_unmute_chat"), "live_unmute_chat must remain present");
+  assert.ok(byName.has("live_publish_room"), "live_publish_room must remain present");
 
   const sendChat = byName.get("live_send_chat");
   assert.ok(sendChat, "live_send_chat tool must remain present");
@@ -1827,11 +1837,58 @@ test("MCP tools/list exposes accurate mic-offer, unsupported unmute, and conditi
   const getThreadProps = getThread.inputSchema?.properties ?? {};
   assert.match(getThreadProps.parentId?.description ?? "", /conditional thread replies/i);
 
-  // Read-only grant exposes conditional thread-reply reader while keeping write mic tools hidden.
+  // Retired operations must be absent from full tools/list, allowlist, direct tools/call, and raw dispatch
+  for (const [opName, toolName, args] of [
+    ["unmute_participant", "live_unmute_participant", { participantId: "viewer_2" }],
+    ["enable_practice_mode", "live_enable_practice_mode", {}],
+  ]) {
+    assert.equal(byName.has(toolName), false, `${toolName} must not be listed`);
+    assert.equal(isControllerOperationName(opName), false, `${opName} must not be allowlisted`);
+    assert.throws(
+      () =>
+        createControllerTools(
+          { access: "full", apiKey: "fake-key" },
+          { controllerOperations: [opName] },
+        ),
+      /Unsupported controller operation in allowlist/,
+    );
+    const directCall = await call(toolName, {
+      community_handle: "acme",
+      roomId,
+      ...args,
+    });
+    assert.equal(directCall.isError, true, `direct tools/call ${toolName} must fail`);
+    assert.match(directCall.content[0].text, /Unknown tool or insufficient access/);
+
+    let rawFetchCalls = 0;
+    const rawController = createHttpLiveController({
+      communityHandle: "acme",
+      roomId,
+      grant: { access: "full", apiKey: "fake-key" },
+      profile: "dev",
+      fetch: async () => {
+        rawFetchCalls += 1;
+        return Response.json({});
+      },
+    });
+    await assert.rejects(
+      () => rawController.execute(opName, args),
+      (err) =>
+        err instanceof ControllerProtocolError &&
+        /Unsupported live controller operation/.test(err.message),
+    );
+    assert.equal(rawFetchCalls, 0, `raw dispatch ${opName} must make 0 HTTP calls`);
+  }
+  assert.equal(calls.length, 0);
+
+  // Read-only grant stays at 43 tools (26 live read), exposing conditional thread reader and hiding writes/retired tools
   const { client: roClient } = await connect(t, { access: "read-only" });
   const { tools: roTools } = await roClient.listTools();
   const roByName = new Map(roTools.map((tool) => [tool.name, tool]));
+  assert.equal(roTools.length, 43);
+  assert.equal(roTools.filter((tool) => tool.name.startsWith("live_")).length, 26);
   assert.match(roByName.get("live_get_thread_replies")?.description ?? "", /Conditional/i);
   assert.equal(roByName.has("live_unmute_participant"), false);
+  assert.equal(roByName.has("live_enable_practice_mode"), false);
   assert.equal(roByName.has("live_invite_to_stage"), false);
 });
