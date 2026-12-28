@@ -1008,12 +1008,14 @@ test("Streamable HTTP hosted handler serves live controller tools with OAuth sco
       .setProtectedHeader({ alg: "ES256", typ: "at+jwt" })
       .sign(privateKey);
 
+  let upstreamFetchCount = 0;
   const handle = createHandler({
     resource,
     issuer,
     jwks: async () => publicKey,
     lookup: async () => ({ access: "full", apiKey: "upstream-key" }),
     fetch: async (url, init) => {
+      upstreamFetchCount += 1;
       assert.ok(init.headers instanceof Headers);
       if (init.method === "GET") return Response.json(baseState);
       const body = JSON.parse(init.body);
@@ -1063,6 +1065,7 @@ test("Streamable HTTP hosted handler serves live controller tools with OAuth sco
   assert.equal(fullTools.length, 108);
   assert.ok(!fullTools.some((tool) => tool.name === "live_unmute_participant"));
   assert.ok(!fullTools.some((tool) => tool.name === "live_enable_practice_mode"));
+  const countBeforeRetired = upstreamFetchCount;
   const retiredUnmuteHttp = await fullClient.callTool({
     name: "live_unmute_participant",
     arguments: { community_handle: "acme", roomId, participantId: "viewer_2" },
@@ -1073,6 +1076,11 @@ test("Streamable HTTP hosted handler serves live controller tools with OAuth sco
     arguments: { community_handle: "acme", roomId },
   });
   assert.equal(retiredPracticeHttp.isError, true);
+  assert.equal(
+    upstreamFetchCount,
+    countBeforeRetired,
+    "Retired tools over Streamable HTTP must make 0 upstream fetches",
+  );
   const invited = await fullClient.callTool({
     name: "live_invite_to_stage",
     arguments: {
