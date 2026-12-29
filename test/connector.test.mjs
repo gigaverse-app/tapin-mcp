@@ -57,7 +57,7 @@ test("read-only grants hide and deny writes even if the client cached a full cat
       await call("live_invite_to_stage", {
         community_handle: "team",
         roomId: "uid_1",
-        participantId: "p_1",
+        userId: "22222222-2222-4222-8222-222222222222",
       })
     ).isError,
     true,

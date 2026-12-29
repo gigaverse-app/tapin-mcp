@@ -16,6 +16,7 @@ import {
   controllerStateInputSchema,
   isControllerOperationName,
   roomIdSchema,
+  userIdSchema,
   zodToMcpInputSchema,
   type ControllerOperationName,
   type ControllerOperationSpec,
@@ -31,22 +32,22 @@ export {
 } from "./controller-catalog.js";
 
 export interface LiveControllerParticipant {
-  id: string;
-  username: string;
-  displayName?: string;
-  avatarUrl?: string | null;
-  role?: string;
-  communityRole?: string;
-  label?: string;
-  customRoleLabel?: string;
-  onStage?: boolean;
-  isMuted?: boolean;
-  stageInvited?: boolean;
-  stageRequested?: boolean;
-  chatMuted?: boolean;
-  isCreator?: boolean;
-  isSelf?: boolean;
-  joinedAt?: number;
+  readonly userId: string | null;
+  readonly username?: string | null;
+  readonly displayName?: string | null;
+  readonly avatarUrl?: string | null;
+  readonly role?: string | null;
+  readonly communityRole?: string | null;
+  readonly label?: string | null;
+  readonly customRoleLabel?: string | null;
+  readonly onStage?: boolean;
+  readonly isMuted?: boolean;
+  readonly stageInvited?: boolean;
+  readonly stageRequested?: boolean;
+  readonly chatMuted?: boolean;
+  readonly isCreator?: boolean;
+  readonly isSelf?: boolean;
+  readonly joinedAt?: number | string | null;
   readonly [key: string]: unknown;
 }
 
@@ -58,15 +59,15 @@ export interface LiveControllerState {
   participants?: readonly LiveControllerParticipant[];
   title?: string | null;
   description?: string | null;
-  roomMode?: string;
+  roomMode?: string | null;
   openStageMode?: boolean;
   anonymousViewing?: boolean;
-  inviteAudienceMode?: string;
+  inviteAudienceMode?: string | null;
   isRecording?: boolean;
-  recordingVisibility?: string;
+  recordingVisibility?: string | null;
   rtmpActive?: boolean;
   keepAliveOnHostLeave?: boolean;
-  startedAt?: string;
+  startedAt?: string | null;
   publishedAt?: string | null;
   room?: Record<string, unknown> | null;
   readonly [key: string]: unknown;
@@ -147,8 +148,9 @@ export class ControllerProtocolError extends Error {
   }
 }
 
-// Normalized (lowercase, underscores and hyphens stripped) secret/private key set.
-// Matches camelCase, snake_case, kebab-case, and mixed-case variants uniformly.
+// Normalized (lowercase, underscores and hyphens stripped) forbidden secret,
+// credential, and internal/provider identifier key set. Matches camelCase,
+// snake_case, kebab-case, and mixed-case variants uniformly.
 const forbiddenResponseKeys = new Set([
   "controllercontext",
   "token",
@@ -177,16 +179,39 @@ const forbiddenResponseKeys = new Set([
   "rtmpkey",
   "rtmpurl",
   "jwt",
+  "participantid",
+  "channelid",
+  "channels",
+  "cid",
+  "sid",
+  "roomsid",
+  "participantsid",
+  "livekitidentity",
+  "livekitid",
+  "getstreamid",
+  "getstreamuserid",
+  "streamuserid",
+  "gvuserid",
+  "provideruserid",
 ]);
 
 function normalizeResponseKey(key: string): string {
   return key.toLowerCase().replace(/[_-]/g, "");
 }
 
+function isValidNullableUserId(value: unknown): boolean {
+  return (
+    value === null ||
+    (typeof value === "string" && userIdSchema.safeParse(value).success)
+  );
+}
+
 // INVARIANT: Live controller responses never expose controllerContext, media/chat tokens,
-// RTMP stream credentials, or private keys at ANY nesting depth (iterative traversal,
-// no depth cutoff, cycle-safe via WeakSet). Fail closed on any occurrence.
-function hasForbiddenResponseField(root: unknown): boolean {
+// RTMP stream credentials, private keys, internal/provider IDs (participantId, channelId,
+// channels, cid, sid, roomSid, LiveKit/GetStream/numeric user IDs), or legacy roster `id`
+// fields at ANY nesting depth (iterative traversal, no depth cutoff, cycle-safe via WeakSet).
+// Fail closed on any occurrence.
+function assertPublicControllerPayload(root: unknown): void {
   const seen = new WeakSet<object>();
   const stack: unknown[] = [root];
   while (stack.length > 0) {
@@ -199,11 +224,45 @@ function hasForbiddenResponseField(root: unknown): boolean {
       continue;
     }
     for (const [key, nested] of Object.entries(current)) {
-      if (forbiddenResponseKeys.has(normalizeResponseKey(key))) return true;
+      const normalized = normalizeResponseKey(key);
+      if (forbiddenResponseKeys.has(normalized)) {
+        throw new ControllerProtocolError(
+          "TapIn controller response contained a forbidden private, credential, or internal identifier field.",
+        );
+      }
+      if (normalized === "userid" && nested !== undefined && !isValidNullableUserId(nested)) {
+        throw new ControllerProtocolError(
+          "TapIn controller response contained a non-canonical or provider userId.",
+        );
+      }
+      if (normalized === "mentioneduserids" && Array.isArray(nested)) {
+        for (const entry of nested) {
+          if (typeof entry !== "string" || !userIdSchema.safeParse(entry).success) {
+            throw new ControllerProtocolError(
+              "TapIn controller response contained a non-canonical mentionedUserIds entry.",
+            );
+          }
+        }
+      }
+      if (key === "participants" && Array.isArray(nested)) {
+        for (const participant of nested) {
+          if (
+            !isPlainRecord(participant) ||
+            !Object.hasOwn(participant, "userId") ||
+            Object.keys(participant).some(
+              (field) => normalizeResponseKey(field) === "id",
+            ) ||
+            !isValidNullableUserId(participant.userId)
+          ) {
+            throw new ControllerProtocolError(
+              "TapIn controller roster participant must expose canonical nullable userId without legacy id.",
+            );
+          }
+        }
+      }
       if (nested !== null && typeof nested === "object") stack.push(nested);
     }
   }
-  return false;
 }
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
@@ -217,18 +276,16 @@ function validateControllerState(
 ): LiveControllerState {
   if (!isPlainRecord(raw))
     throw new ControllerProtocolError("Unexpected TapIn controller response.");
-  if (hasForbiddenResponseField(raw))
-    throw new ControllerProtocolError(
-      "TapIn controller response contained a forbidden private or credential field.",
-    );
-  const { roomId, communityHandle, capabilities } = raw;
+  assertPublicControllerPayload(raw);
+  const { roomId, communityHandle, capabilities, participants } = raw;
   if (
     typeof roomId !== "string" ||
     !roomIdSchema.safeParse(roomId).success ||
     typeof communityHandle !== "string" ||
     !communityHandle.trim() ||
     !Array.isArray(capabilities) ||
-    !capabilities.every((entry) => typeof entry === "string")
+    !capabilities.every((entry) => typeof entry === "string") ||
+    (participants !== undefined && !Array.isArray(participants))
   )
     throw new ControllerProtocolError("Unexpected TapIn controller state.");
   // INVARIANT: Never accept state belonging to another community or a rolled-over room.
@@ -258,10 +315,7 @@ function validateExecuteResponse(
 ): Record<string, unknown> {
   if (!isPlainRecord(raw))
     throw new ControllerProtocolError("Unexpected TapIn controller response.");
-  if (hasForbiddenResponseField(raw))
-    throw new ControllerProtocolError(
-      "TapIn controller response contained a forbidden private or credential field.",
-    );
+  assertPublicControllerPayload(raw);
   // INVARIANT: Every POST controller response MUST echo both roomId and communityHandle
   // matching the exact pinned live room and community (fail closed if missing or mismatched).
   if (
@@ -285,6 +339,15 @@ function validateExecuteResponse(
   if (typeof raw.operation === "string" && raw.operation !== expectedOperation)
     throw new ControllerProtocolError(
       "TapIn controller operation did not match the requested operation.",
+    );
+  if (
+    expectedOperation === "list_participants" &&
+    isPlainRecord(raw.result) &&
+    raw.result.participants !== undefined &&
+    !Array.isArray(raw.result.participants)
+  )
+    throw new ControllerProtocolError(
+      "TapIn controller list_participants result contained an invalid participants field.",
     );
   return raw;
 }

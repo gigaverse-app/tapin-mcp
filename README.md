@@ -164,6 +164,7 @@ All live write tools are hidden and refused for read-only grants. Destructive ac
 </details>
 
 > **Stage/Mic & Live Chat Behavior Notes**
+> - **Public identifiers (`userId`, `roomId`, `communityHandle`):** All live participant actions (`live_invite_to_stage`, `live_change_role`, moderation, `live_get_video_moderation`), `live_invite_members` (`invites[].userId`), and `live_send_chat` (`mentionedUserIds`) use the same canonical lowercase `userId` UUID returned by `list_members`, `live_get_controller`, and `live_list_participants`. Live roster participants expose `userId` (`null` when a participant has no UUID) and never `id` or `participantId`.
 > - **Give mic / Cancel mic offer / Revoke mic:** On web and mobile, **"Give mic"** is `live_invite_to_stage` (sends a stage/mic offer that the audience participant accepts on their device), **"Cancel mic offer"** is `live_cancel_stage_invitation`, and **"Revoke mic"** is `live_remove_from_stage`. Already-muted on-stage speakers restore their own mic on their device.
 > - **Prefer quoted replies over conditional thread replies:** Use `replyTo` on `live_send_chat` for quoted replies. Thread replies (`parentId` on `live_send_chat`, and `live_get_thread_replies`) are conditional and only succeed when thread replies are enabled on the live room.
 

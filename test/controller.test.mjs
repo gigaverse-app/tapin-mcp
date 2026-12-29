@@ -13,6 +13,9 @@ import {
 import { createHandler } from "../dist/http.js";
 
 const roomId = "uid_live_42";
+const hostUserId = "11111111-1111-4111-8111-11111111111a";
+const viewerUserId = "c75d1ee3-79d5-47c4-b647-479c772fcfd5";
+const inviteeUserId = "33333333-3333-4333-8333-33333333333c";
 const baseState = {
   roomId,
   communityHandle: "acme",
@@ -31,7 +34,7 @@ const baseState = {
   ],
   participants: [
     {
-      id: "host_1",
+      userId: hostUserId,
       username: "creator",
       displayName: "Creator",
       avatarUrl: "",
@@ -49,7 +52,7 @@ const baseState = {
       joinedAt: 1798390000,
     },
     {
-      id: "viewer_2",
+      userId: viewerUserId,
       username: "audience_user",
       displayName: "Audience User",
       avatarUrl: "",
@@ -65,6 +68,24 @@ const baseState = {
       isCreator: false,
       isSelf: false,
       joinedAt: 1798390010,
+    },
+    {
+      userId: null,
+      username: "guest_viewer",
+      displayName: "Guest Viewer",
+      avatarUrl: null,
+      role: "viewer",
+      communityRole: null,
+      label: "",
+      customRoleLabel: "",
+      onStage: false,
+      isMuted: false,
+      stageInvited: false,
+      stageRequested: false,
+      chatMuted: false,
+      isCreator: false,
+      isSelf: false,
+      joinedAt: 1798390020,
     },
   ],
   title: "Friday Live",
@@ -142,7 +163,11 @@ test("shared creator live workflow works end-to-end via real MCP calls with exac
   });
   assert.ok(!stateResult.isError);
   assert.equal(stateResult.structuredContent.roomId, roomId);
+  assert.equal(stateResult.structuredContent.participants[0].userId, hostUserId);
+  assert.equal(stateResult.structuredContent.participants[1].userId, viewerUserId);
   assert.equal(stateResult.structuredContent.participants[1].role, "viewer");
+  assert.equal(stateResult.structuredContent.participants[2].userId, null);
+  assert.equal("id" in stateResult.structuredContent.participants[0], false);
   assert.equal(stateResult.structuredContent.title, "Friday Live");
   assert.equal(stateResult.structuredContent.roomMode, "live");
   assert.equal(calls[0].method, "GET");
@@ -161,8 +186,8 @@ test("shared creator live workflow works end-to-end via real MCP calls with exac
 
   // 3. Run the shared cross-slice creator actions
   const sequence = [
-    ["live_invite_to_stage", { participantId: "viewer_2" }, "invite_to_stage"],
-    ["live_remove_from_stage", { participantId: "viewer_2" }, "remove_from_stage"],
+    ["live_invite_to_stage", { userId: viewerUserId }, "invite_to_stage"],
+    ["live_remove_from_stage", { userId: viewerUserId }, "remove_from_stage"],
     ["live_heart_message", { messageId: "msg_1" }, "heart_message"],
     ["live_feature_message", { messageId: "msg_1", durationSeconds: 20 }, "feature_message"],
     ["live_generate_poll", {}, "generate_poll"],
@@ -226,7 +251,7 @@ test("rejects missing/stale roomId, room rollover, missing POST roomId/community
     (
       await call("live_invite_to_stage", {
         community_handle: "acme",
-        participantId: "viewer_2",
+        userId: viewerUserId,
       })
     ).isError,
     true,
@@ -237,7 +262,7 @@ test("rejects missing/stale roomId, room rollover, missing POST roomId/community
       await call("live_invite_to_stage", {
         community_handle: "acme",
         roomId,
-        participantId: "viewer_2",
+        userId: viewerUserId,
         actor: "spoofed",
       })
     ).isError,
@@ -264,7 +289,7 @@ test("rejects missing/stale roomId, room rollover, missing POST roomId/community
   const missingRoomPost = await call("live_invite_to_stage", {
     community_handle: "acme",
     roomId,
-    participantId: "viewer_2",
+    userId: viewerUserId,
   });
   assert.equal(missingRoomPost.isError, true);
   assert.match(missingRoomPost.content[0].text, /missing required roomId/i);
@@ -279,7 +304,7 @@ test("rejects missing/stale roomId, room rollover, missing POST roomId/community
   const missingCommunityPost = await call("live_invite_to_stage", {
     community_handle: "acme",
     roomId,
-    participantId: "viewer_2",
+    userId: viewerUserId,
   });
   assert.equal(missingCommunityPost.isError, true);
   assert.match(missingCommunityPost.content[0].text, /missing required roomId/i);
@@ -295,7 +320,7 @@ test("rejects missing/stale roomId, room rollover, missing POST roomId/community
   const mismatchPost = await call("live_invite_to_stage", {
     community_handle: "acme",
     roomId,
-    participantId: "viewer_2",
+    userId: viewerUserId,
   });
   assert.equal(mismatchPost.isError, true);
   assert.match(mismatchPost.content[0].text, /mismatch/i);
@@ -311,7 +336,7 @@ test("rejects missing/stale roomId, room rollover, missing POST roomId/community
   const mismatchCommunity = await call("live_invite_to_stage", {
     community_handle: "acme",
     roomId,
-    participantId: "viewer_2",
+    userId: viewerUserId,
   });
   assert.equal(mismatchCommunity.isError, true);
   assert.match(mismatchCommunity.content[0].text, /community handle/i);
@@ -324,7 +349,7 @@ test("rejects missing/stale roomId, room rollover, missing POST roomId/community
   const conflict = await call("live_invite_to_stage", {
     community_handle: "acme",
     roomId,
-    participantId: "viewer_2",
+    userId: viewerUserId,
   });
   assert.equal(conflict.isError, true);
   assert.match(conflict.content[0].text, /409/);
@@ -622,7 +647,7 @@ test("blocks slash/bang chat commands, untrusted attachment URLs, bad base64, an
         community_handle: "acme",
         roomId,
         mode: "all",
-        invites: [{ userId: 7 }],
+        invites: [{ userId: inviteeUserId }],
       })
     ).isError,
     true,
@@ -632,7 +657,7 @@ test("blocks slash/bang chat commands, untrusted attachment URLs, bad base64, an
       await call("live_change_role", {
         community_handle: "acme",
         roomId,
-        participantId: "p1",
+        userId: viewerUserId,
         role: "host",
         label: "x".repeat(51),
       })
@@ -788,7 +813,7 @@ test("restricts AI controls and guidelines scope to 'live' only and rejects 'com
     { mode: "tickets_and_selected" },
     {
       mode: "tickets_and_selected",
-      invites: [{ userId: 12, role: "viewer" }],
+      invites: [{ userId: inviteeUserId, role: "viewer" }],
     },
   ]) {
     const res = await call("live_invite_members", {
@@ -839,7 +864,7 @@ test("hosted fetch wrapper overriding Authorization header via init.headers.set 
       await call("live_invite_to_stage", {
         community_handle: "acme",
         roomId,
-        participantId: "viewer_2",
+        userId: viewerUserId,
       })
     ).isError,
   );
@@ -914,12 +939,12 @@ test("supports injected liveController SDK adapter and rejects mismatched bound 
   const execRes = await call("live_invite_to_stage", {
     community_handle: "acme",
     roomId,
-    participantId: "viewer_2",
+    userId: viewerUserId,
   });
   assert.ok(!execRes.isError);
   assert.deepEqual(execRes.structuredContent.result, {
     via: "sdk",
-    args: { participantId: "viewer_2" },
+    args: { userId: viewerUserId },
   });
 
   // Injected adapter with wrong bound room fails before execute
@@ -927,7 +952,7 @@ test("supports injected liveController SDK adapter and rejects mismatched bound 
   const mismatch = await call("live_invite_to_stage", {
     community_handle: "acme",
     roomId,
-    participantId: "viewer_2",
+    userId: viewerUserId,
   });
   assert.equal(mismatch.isError, true);
   assert.match(mismatch.content[0].text, /mismatch/i);
@@ -957,7 +982,7 @@ test("supports injected liveController SDK adapter and rejects mismatched bound 
   const wrongCommRes = await call("live_invite_to_stage", {
     community_handle: "acme",
     roomId,
-    participantId: "viewer_2",
+    userId: viewerUserId,
   });
   assert.equal(wrongCommRes.isError, true);
   assert.match(wrongCommRes.content[0].text, /community handle/i);
@@ -968,7 +993,7 @@ test("supports injected liveController SDK adapter and rejects mismatched bound 
   const wrongOpRes = await call("live_invite_to_stage", {
     community_handle: "acme",
     roomId,
-    participantId: "viewer_2",
+    userId: viewerUserId,
   });
   assert.equal(wrongOpRes.isError, true);
   assert.match(wrongOpRes.content[0].text, /operation did not match/i);
@@ -981,6 +1006,7 @@ test("supports injected liveController SDK adapter and rejects mismatched bound 
   });
   assert.equal(leaked.isError, true);
   assert.match(leaked.content[0].text, /forbidden/i);
+  leakContext = false;
 
   assert.equal(sdkCalls.length, 4);
 });
@@ -1059,7 +1085,7 @@ test("Streamable HTTP hosted handler serves live controller tools with OAuth sco
     arguments: {
       community_handle: "acme",
       roomId,
-      participantId: "viewer_2",
+      userId: viewerUserId,
     },
   });
   assert.ok(!invited.isError);
@@ -1082,7 +1108,7 @@ test("Streamable HTTP hosted handler serves live controller tools with OAuth sco
       community_handle: "acme",
       roomId,
       mode: "tickets_and_selected",
-      invites: [{ userId: 19, role: "viewer" }],
+      invites: [{ userId: inviteeUserId, role: "viewer" }],
     },
   });
   assert.ok(!ticketsAndSelected.isError);
@@ -1140,18 +1166,18 @@ test("every allowlisted live controller operation maps cleanly to POST /v1/commu
     list_invites: { q: "alice", limit: 10 },
     list_rtmp_settings: {},
     list_room_roles: { includeDefaults: true },
-    invite_to_stage: { participantId: "p1" },
-    cancel_stage_invitation: { participantId: "p1" },
-    approve_stage_request: { participantId: "p1" },
-    decline_stage_request: { participantId: "p1" },
-    remove_from_stage: { participantId: "p1" },
-    mute_participant: { participantId: "p1" },
-    remove_participant: { participantId: "p1" },
-    mute_chat: { participantId: "p1" },
-    unmute_chat: { participantId: "p1" },
-    add_host: { participantId: "p1" },
-    remove_host: { participantId: "p1" },
-    change_role: { participantId: "p1", role: "host", label: "Co-host" },
+    invite_to_stage: { userId: viewerUserId },
+    cancel_stage_invitation: { userId: viewerUserId },
+    approve_stage_request: { userId: viewerUserId },
+    decline_stage_request: { userId: viewerUserId },
+    remove_from_stage: { userId: viewerUserId },
+    mute_participant: { userId: viewerUserId },
+    remove_participant: { userId: viewerUserId },
+    mute_chat: { userId: viewerUserId },
+    unmute_chat: { userId: viewerUserId },
+    add_host: { userId: viewerUserId },
+    remove_host: { userId: viewerUserId },
+    change_role: { userId: viewerUserId, role: "host", label: "Co-host" },
     set_open_stage: { enabled: true },
     set_anonymous_viewing: { enabled: false },
     update_room: { title: "Updated Live" },
@@ -1161,7 +1187,7 @@ test("every allowlisted live controller operation maps cleanly to POST /v1/commu
     stop_rtmp: { rtmpSettingId: "rtmp_1" },
     invite_members: {
       mode: "selected",
-      invites: [{ userId: 7, role: "viewer" }],
+      invites: [{ userId: inviteeUserId, role: "viewer" }],
     },
     publish_room: {
       autoRecord: true,
@@ -1178,7 +1204,7 @@ test("every allowlisted live controller operation maps cleanly to POST /v1/commu
     get_top_messages: { kind: "top_question", limit: 5 },
     get_pinned_messages: { limit: 5 },
     search_chat: { query: "launch" },
-    send_chat: { text: "Welcome everyone!" },
+    send_chat: { text: "Welcome everyone!", mentionedUserIds: [viewerUserId] },
     upload_chat_attachment: {
       filename: "note.txt",
       contentType: "text/plain",
@@ -1266,7 +1292,7 @@ test("every allowlisted live controller operation maps cleanly to POST /v1/commu
     },
     get_front_row: {},
     list_topics: { limit: 10 },
-    get_video_moderation: { participantId: "p1", lookbackMinutes: 30 },
+    get_video_moderation: { userId: viewerUserId, lookbackMinutes: 30 },
     invite_onboarding_assistant: {},
   };
 
@@ -1509,9 +1535,10 @@ test("blocks path/query/fragment traversal IDs across widgets, showcase, RTMP, p
       ["live_deactivate_showcase_item", { promotionId: badId }],
       ["live_start_rtmp", { rtmpSettingId: badId }],
       ["live_stop_rtmp", { rtmpSettingId: badId }],
-      ["live_invite_to_stage", { participantId: badId }],
-      ["live_get_video_moderation", { participantId: badId }],
+      ["live_invite_to_stage", { userId: badId }],
+      ["live_get_video_moderation", { userId: badId }],
       ["live_send_chat", { text: "hi", mentionedUserIds: [badId] }],
+      ["live_invite_members", { mode: "selected", invites: [{ userId: badId }] }],
       ["live_update_guidelines", { guidelineSetId: badId, guidelines: [] }],
     ];
     for (const [toolName, args] of vectors) {
@@ -1824,4 +1851,290 @@ test("MCP tools/list exposes accurate mic-offer and conditional thread-reply gui
   assert.equal(roTools.filter((tool) => tool.name.startsWith("live_")).length, 26);
   assert.match(roByName.get("live_get_thread_replies")?.description ?? "", /Conditional/i);
   assert.equal(roByName.has("live_invite_to_stage"), false);
+});
+
+test("enforces one canonical lowercase userId UUID schema across all live tools and rejects participantId, numeric PKs, and provider IDs", async (t) => {
+  const { client, call, calls } = await connect(t, { access: "full" });
+  const { tools } = await client.listTools();
+  const liveTools = tools.filter((tool) => tool.name.startsWith("live_"));
+  const byName = new Map(liveTools.map((tool) => [tool.name, tool]));
+  const uuidPattern =
+    "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$";
+
+  // No live tool exposes participantId or internal Room.uid descriptions.
+  for (const tool of liveTools) {
+    const props = tool.inputSchema?.properties ?? {};
+    assert.equal(
+      "participantId" in props,
+      false,
+      tool.name + " must not expose participantId",
+    );
+    assert.doesNotMatch(
+      JSON.stringify(tool),
+      /Room\.uid/,
+      tool.name + " must not mention internal Room.uid",
+    );
+  }
+
+  // All 13 user-targeted live operations expose canonical lowercase UUID userId.
+  const userTargetTools = [
+    "live_invite_to_stage",
+    "live_cancel_stage_invitation",
+    "live_approve_stage_request",
+    "live_decline_stage_request",
+    "live_remove_from_stage",
+    "live_mute_participant",
+    "live_remove_participant",
+    "live_mute_chat",
+    "live_unmute_chat",
+    "live_add_host",
+    "live_remove_host",
+    "live_change_role",
+    "live_get_video_moderation",
+  ];
+  for (const toolName of userTargetTools) {
+    const props = byName.get(toolName)?.inputSchema?.properties ?? {};
+    assert.equal(props.userId?.type, "string", toolName + ".userId type");
+    assert.equal(props.userId?.pattern, uuidPattern, toolName + ".userId pattern");
+  }
+
+  // invite_members invites[].userId and send_chat mentionedUserIds[] share the same UUID schema.
+  const inviteItemUserId =
+    byName.get("live_invite_members")?.inputSchema?.properties?.invites?.items
+      ?.properties?.userId;
+  assert.equal(inviteItemUserId?.type, "string");
+  assert.equal(inviteItemUserId?.pattern, uuidPattern);
+
+  const mentionItemSchema =
+    byName.get("live_send_chat")?.inputSchema?.properties?.mentionedUserIds?.items;
+  assert.equal(mentionItemSchema?.type, "string");
+  assert.equal(mentionItemSchema?.pattern, uuidPattern);
+
+  // Reject legacy participantId, numeric PKs, provider IDs, uppercase and unhyphenated UUIDs with 0 network calls.
+  const invalidUserIds = [
+    42,
+    "42",
+    "viewer_2",
+    "stream-viewer-99",
+    "livekit:viewer-1",
+    viewerUserId.toUpperCase(),
+    viewerUserId.replaceAll("-", ""),
+    "",
+    "  " + viewerUserId + "  ",
+  ];
+
+  for (const toolName of userTargetTools) {
+    const extra = toolName === "live_change_role" ? { role: "host" } : {};
+    // Legacy participantId field rejected even when given a valid UUID.
+    assert.equal(
+      (
+        await call(toolName, {
+          community_handle: "acme",
+          roomId,
+          participantId: viewerUserId,
+          ...extra,
+        })
+      ).isError,
+      true,
+      toolName + " must reject participantId",
+    );
+    // Mixed userId + participantId rejected.
+    assert.equal(
+      (
+        await call(toolName, {
+          community_handle: "acme",
+          roomId,
+          userId: viewerUserId,
+          participantId: viewerUserId,
+          ...extra,
+        })
+      ).isError,
+      true,
+      toolName + " must reject mixed userId + participantId",
+    );
+    for (const badUserId of invalidUserIds) {
+      assert.equal(
+        (
+          await call(toolName, {
+            community_handle: "acme",
+            roomId,
+            userId: badUserId,
+            ...extra,
+          })
+        ).isError,
+        true,
+        toolName + " must reject invalid userId " + JSON.stringify(badUserId),
+      );
+    }
+  }
+
+  for (const badUserId of invalidUserIds) {
+    assert.equal(
+      (
+        await call("live_invite_members", {
+          community_handle: "acme",
+          roomId,
+          mode: "selected",
+          invites: [{ userId: badUserId }],
+        })
+      ).isError,
+      true,
+      "live_invite_members must reject invalid invites[].userId " +
+        JSON.stringify(badUserId),
+    );
+    assert.equal(
+      (
+        await call("live_send_chat", {
+          community_handle: "acme",
+          roomId,
+          text: "hello",
+          mentionedUserIds: [badUserId],
+        })
+      ).isError,
+      true,
+      "live_send_chat must reject invalid mentionedUserIds entry " +
+        JSON.stringify(badUserId),
+    );
+  }
+
+  assert.equal(calls.length, 0);
+});
+
+test("rejects leaked provider IDs, SID, channelId, legacy roster id, and non-UUID userId in GET and POST responses", async (t) => {
+  let nextBody = baseState;
+  const { call } = await connect(t, {
+    respond: () => Response.json(nextBody),
+  });
+
+  // 1. Forbidden internal/provider identifier keys fail closed at any depth on GET and POST.
+  const leakedInternalKeys = [
+    { participantId: viewerUserId },
+    { participant_id: viewerUserId },
+    { channelId: "acme-uid_live_42" },
+    { channel_id: "acme-uid_live_42" },
+    { channels: { livestream: "chat:acme-uid_live_42" } },
+    { cid: "messaging:acme-uid_live_42" },
+    { sid: "PA_livekit_sid" },
+    { roomSid: "RM_livekit_sid" },
+    { room_sid: "RM_livekit_sid" },
+    { participantSid: "PA_123" },
+    { livekitIdentity: "lk_user_1" },
+    { getstreamUserId: "gs_user_1" },
+    { streamUserId: "gs_user_1" },
+    { gvUserId: "42" },
+    { providerUserId: "prov_42" },
+  ];
+
+  for (const leaked of leakedInternalKeys) {
+    nextBody = { ...baseState, extra: nestDeep(10, leaked) };
+    const getRes = await call("live_get_controller", {
+      community_handle: "acme",
+    });
+    assert.equal(
+      getRes.isError,
+      true,
+      "GET must reject leaked key " + JSON.stringify(leaked),
+    );
+    assert.match(getRes.content[0].text, /forbidden/i);
+
+    nextBody = {
+      ok: true,
+      roomId,
+      communityHandle: "acme",
+      operation: "get_front_row",
+      result: nestDeep(10, leaked),
+    };
+    const postRes = await call("live_get_front_row", {
+      community_handle: "acme",
+      roomId,
+    });
+    assert.equal(
+      postRes.isError,
+      true,
+      "POST must reject leaked key " + JSON.stringify(leaked),
+    );
+    assert.match(postRes.content[0].text, /forbidden/i);
+  }
+
+  // 2. Roster participants must expose nullable canonical userId and never legacy id (both GET and list_participants).
+  const badRosters = [
+    [{ id: "host_1", username: "creator" }],
+    [{ id: hostUserId, userId: hostUserId, username: "creator" }],
+    [{ username: "creator" }],
+    [{ userId: "stream-creator-42", username: "creator" }],
+    [{ userId: 7, username: "creator" }],
+    [{ userId: hostUserId.toUpperCase(), username: "creator" }],
+  ];
+
+  for (const badParticipants of badRosters) {
+    nextBody = { ...baseState, participants: badParticipants };
+    const getRes = await call("live_get_controller", {
+      community_handle: "acme",
+    });
+    assert.equal(
+      getRes.isError,
+      true,
+      "GET must reject invalid roster " + JSON.stringify(badParticipants),
+    );
+
+    nextBody = {
+      ok: true,
+      roomId,
+      communityHandle: "acme",
+      operation: "list_participants",
+      result: { participants: badParticipants },
+    };
+    const listRes = await call("live_list_participants", {
+      community_handle: "acme",
+      roomId,
+    });
+    assert.equal(
+      listRes.isError,
+      true,
+      "list_participants must reject invalid roster " +
+        JSON.stringify(badParticipants),
+    );
+  }
+
+  // Valid roster with canonical UUID + null userId succeeds on list_participants too.
+  nextBody = {
+    ok: true,
+    roomId,
+    communityHandle: "acme",
+    operation: "list_participants",
+    result: { participants: baseState.participants },
+  };
+  const goodListRes = await call("live_list_participants", {
+    community_handle: "acme",
+    roomId,
+  });
+  assert.ok(!goodListRes.isError, JSON.stringify(goodListRes));
+  assert.equal(goodListRes.structuredContent.result.participants[0].userId, hostUserId);
+  assert.equal(goodListRes.structuredContent.result.participants[2].userId, null);
+
+  // 3. Non-UUID userId (numeric PK, provider ID, uppercase UUID) fails closed anywhere in POST results.
+  for (const badResult of [
+    { invites: [{ userId: 7, username: "alice" }] },
+    { candidates: [{ userId: "livekit:anon-7", merit: "top_question" }] },
+    { userId: "stream-viewer-99", classification: "SAFE", disqualified: false },
+    { userId: viewerUserId.toUpperCase() },
+    { message: { mentionedUserIds: ["stream-viewer-99"] } },
+  ]) {
+    nextBody = {
+      ok: true,
+      roomId,
+      communityHandle: "acme",
+      operation: "get_front_row",
+      result: badResult,
+    };
+    const res = await call("live_get_front_row", {
+      community_handle: "acme",
+      roomId,
+    });
+    assert.equal(
+      res.isError,
+      true,
+      "POST must reject non-canonical userId payload " + JSON.stringify(badResult),
+    );
+  }
 });

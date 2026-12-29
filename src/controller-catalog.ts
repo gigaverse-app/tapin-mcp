@@ -17,16 +17,16 @@ export const communityHandleSchema = z
   .describe("Community handle that owns the live session.");
 
 // INVARIANT: Path-interpolated IDs (roomId, widgetId, messageId, promotionId,
-// rtmpSettingId, guidelineId, participantId, mentionedUserIds) reject slashes,
-// query/fragment delimiters, whitespace, control chars, and ".." traversal
-// segments before reaching any upstream API call.
-function safeIdentifierSchema(maxLength: number, label: string, pattern: RegExp) {
+// rtmpSettingId, guidelineId) reject slashes, query/fragment delimiters,
+// whitespace, control chars, and ".." traversal segments before reaching any
+// upstream API call.
+function safePathIdSchema(maxLength: number, label: string) {
   return z
     .string()
     .min(1)
     .max(maxLength)
     .regex(
-      pattern,
+      /^[A-Za-z0-9_.:-]+$/,
       `Must be a valid ${label} without path separators, query characters, or whitespace.`,
     )
     .refine(
@@ -35,22 +35,27 @@ function safeIdentifierSchema(maxLength: number, label: string, pattern: RegExp)
     );
 }
 
-function safePathIdSchema(maxLength: number, label: string) {
-  return safeIdentifierSchema(maxLength, label, /^[A-Za-z0-9_.:-]+$/);
-}
+const canonicalUuidPattern =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-// Mirrors server-side user/participant identifier safety (permits '@' while blocking
-// path/query injection, whitespace, control characters, and ".." traversal).
-function safeUserIdSchema(maxLength: number, label: string) {
-  return safeIdentifierSchema(maxLength, label, /^[A-Za-z0-9_.:@-]+$/);
-}
+// ONE public user identifier across all live controller tools: canonical lowercase
+// UUID matching community membership, live roster, and chat (never numeric PKs or
+// provider-specific participant IDs).
+export const userIdSchema = z
+  .string()
+  .regex(
+    canonicalUuidPattern,
+    "Must be a canonical lowercase userId UUID from community membership or the live roster.",
+  );
 
-export const roomIdSchema = safePathIdSchema(128, "roomId").describe(
-  "Exact active live room ID (Room.uid) returned by live_get_controller.",
+const targetUserIdField = userIdSchema.describe(
+  "Target userId UUID from community membership, live_get_controller, or live_list_participants.",
 );
 
-const participantIdSchema = safeUserIdSchema(255, "participantId");
-const mentionedUserIdSchema = safeUserIdSchema(128, "userId");
+export const roomIdSchema = safePathIdSchema(128, "roomId").describe(
+  "Exact active live room ID returned by live_get_controller.",
+);
+
 const widgetIdSchema = safePathIdSchema(256, "widgetId");
 const messageIdSchema = safePathIdSchema(128, "messageId");
 const qnaMessageIdSchema = safePathIdSchema(256, "messageId");
@@ -268,11 +273,9 @@ const guidelineInputSchema = z
   })
   .strict();
 
-const participantArgsSchema = z
+const userTargetArgsSchema = z
   .object({
-    participantId: participantIdSchema.describe(
-      "Target participant ID from live_get_controller or live_list_participants.",
-    ),
+    userId: targetUserIdField,
   })
   .strict();
 
@@ -344,7 +347,7 @@ export const controllerStateInputSchema = z
     roomId: roomIdSchema
       .optional()
       .describe(
-        "Optional expected live room ID (Room.uid); fails if the live room changed or rolled over.",
+        "Optional expected live room ID; fails if the live room changed or rolled over.",
       ),
   })
   .strict();
@@ -416,7 +419,7 @@ export const controllerOperations = [
     title: "Give mic (invite participant to stage)",
     description:
       "Give mic on web and mobile: invite an audience participant to join the live stage (the audience member accepts on their device to take the mic) without interrupting the host broadcast.",
-    argsSchema: participantArgsSchema,
+    argsSchema: userTargetArgsSchema,
   }),
   op("cancel_stage_invitation", {
     owner: "backend",
@@ -425,7 +428,7 @@ export const controllerOperations = [
     title: "Cancel mic offer (cancel stage invitation)",
     description:
       "Cancel mic offer: withdraw a pending stage/mic invitation for a participant in the live room.",
-    argsSchema: participantArgsSchema,
+    argsSchema: userTargetArgsSchema,
   }),
   op("approve_stage_request", {
     owner: "backend",
@@ -433,7 +436,7 @@ export const controllerOperations = [
     destructive: false,
     title: "Approve stage request",
     description: "Approve a participant's request to speak on the live stage.",
-    argsSchema: participantArgsSchema,
+    argsSchema: userTargetArgsSchema,
   }),
   op("decline_stage_request", {
     owner: "backend",
@@ -441,7 +444,7 @@ export const controllerOperations = [
     destructive: false,
     title: "Decline stage request",
     description: "Decline a participant's request to speak on the live stage.",
-    argsSchema: participantArgsSchema,
+    argsSchema: userTargetArgsSchema,
   }),
   op("remove_from_stage", {
     owner: "backend",
@@ -450,7 +453,7 @@ export const controllerOperations = [
     title: "Revoke mic (remove participant from stage)",
     description:
       "Revoke mic: move a speaker off the live stage back to the audience, revoking their stage and microphone access.",
-    argsSchema: participantArgsSchema,
+    argsSchema: userTargetArgsSchema,
   }),
 
   // =========================================================================
@@ -463,7 +466,7 @@ export const controllerOperations = [
     title: "Mute live participant",
     description:
       "Mute an on-stage speaker's microphone in the live room. Already-muted speakers restore their own mic on their device.",
-    argsSchema: participantArgsSchema,
+    argsSchema: userTargetArgsSchema,
   }),
   op("remove_participant", {
     owner: "backend",
@@ -471,7 +474,7 @@ export const controllerOperations = [
     destructive: true,
     title: "Remove participant from live room",
     description: "Remove a participant from the active live room.",
-    argsSchema: participantArgsSchema,
+    argsSchema: userTargetArgsSchema,
   }),
   op("mute_chat", {
     owner: "backend",
@@ -479,7 +482,7 @@ export const controllerOperations = [
     destructive: false,
     title: "Mute participant in live chat",
     description: "Prevent a participant from sending messages in live chat.",
-    argsSchema: participantArgsSchema,
+    argsSchema: userTargetArgsSchema,
   }),
   op("unmute_chat", {
     owner: "backend",
@@ -487,7 +490,7 @@ export const controllerOperations = [
     destructive: false,
     title: "Unmute participant in live chat",
     description: "Restore a participant's ability to post in live chat.",
-    argsSchema: participantArgsSchema,
+    argsSchema: userTargetArgsSchema,
   }),
   op("add_host", {
     owner: "backend",
@@ -495,7 +498,7 @@ export const controllerOperations = [
     destructive: false,
     title: "Add live room co-host",
     description: "Grant co-host permissions to a live room participant.",
-    argsSchema: participantArgsSchema,
+    argsSchema: userTargetArgsSchema,
   }),
   op("remove_host", {
     owner: "backend",
@@ -503,7 +506,7 @@ export const controllerOperations = [
     destructive: true,
     title: "Remove live room co-host",
     description: "Revoke co-host permissions from a live room participant.",
-    argsSchema: participantArgsSchema,
+    argsSchema: userTargetArgsSchema,
   }),
   op("change_role", {
     owner: "backend",
@@ -514,7 +517,7 @@ export const controllerOperations = [
       "Assign a stream role (host or viewer) and optional custom role label to a live participant.",
     argsSchema: z
       .object({
-        participantId: participantIdSchema.describe("Target participant ID."),
+        userId: targetUserIdField,
         role: backendStreamRoleSchema.describe("Target stream role."),
         label: z.string().trim().min(1).max(50).optional(),
       })
@@ -618,7 +621,9 @@ export const controllerOperations = [
           .array(
             z
               .object({
-                userId: z.number().int().positive(),
+                userId: userIdSchema.describe(
+                  "Canonical lowercase userId UUID from community membership.",
+                ),
                 role: backendStreamRoleSchema.optional(),
                 label: z.string().trim().min(1).max(50).optional(),
               })
@@ -793,7 +798,13 @@ export const controllerOperations = [
             "Conditional (thread replies only; requires parentId): also post the thread reply to the main live chat channel.",
           ),
         attachments: z.array(chatAttachmentInputSchema).min(1).max(5).optional(),
-        mentionedUserIds: z.array(mentionedUserIdSchema).max(20).optional(),
+        mentionedUserIds: z
+          .array(userIdSchema)
+          .max(20)
+          .optional()
+          .describe(
+            "Optional list of canonical lowercase userId UUIDs to mention in the message.",
+          ),
       })
       .strict()
       .refine(
@@ -1459,7 +1470,7 @@ export const controllerOperations = [
       "Inspect the current video moderation classification for a participant in the active live room.",
     argsSchema: z
       .object({
-        participantId: participantIdSchema.describe("Target participant ID."),
+        userId: targetUserIdField,
         lookbackMinutes: z.number().int().min(1).max(120).optional(),
       })
       .strict(),
