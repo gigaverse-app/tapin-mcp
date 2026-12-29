@@ -193,31 +193,6 @@ const recordingVisibilitySchema = z.enum([
 
 const backendStreamRoleSchema = z.enum(["host", "viewer"]);
 
-export const widgetTypes = [
-  "poll",
-  "fact_check",
-  "soundbite",
-  "namedrop",
-  "showcase",
-  "sports_stat",
-  "prediction",
-  "qna_stage",
-  "qna_panel_update",
-  "featured_message",
-  "qna_list",
-  "notification",
-  "composed",
-] as const;
-
-const widgetTypeSchema = z.enum(widgetTypes);
-
-export const publishableWidgetTypes = [
-  "poll",
-  "soundbite",
-  "sports_stat",
-  "showcase",
-] as const;
-
 // INVARIANT: Live controller tools operate strictly on the active live room, never
 // community-wide defaults; reject any scope other than "live" before any HTTP call.
 const liveOnlyScopeSchema = z
@@ -1105,11 +1080,11 @@ export const controllerOperations = [
           .optional()
           .describe("Include explicitly dismissed stage widgets (default false)."),
         widgetTypes: z
-          .array(widgetTypeSchema)
+          .array(z.string().trim().min(1))
           .min(1)
           .max(20)
           .optional()
-          .describe("Optional filter restricting returned widget types."),
+          .describe("Filter by type, e.g. poll or fact_check. See supportedWidgetTypes in an unfiltered response."),
         includeHistory: z
           .boolean()
           .optional()

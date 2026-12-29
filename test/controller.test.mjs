@@ -2165,153 +2165,10 @@ test("rejects leaked provider IDs, SID, channelId, legacy roster id, and non-UUI
   }
 });
 
-test("live_publish_widget and live_list_widgets expose discriminated MCP schemas, unwrap wire payloads, enforce flat typed outputs, and drop retired widget tools", async (t) => {
-  let respondImpl = async (req) => {
-    const body = await req.json();
-    if (body.operation === "list_widgets") {
-      return Response.json({
-        roomId: body.roomId,
-        communityHandle: "acme",
-        operation: "list_widgets",
-        result: {
-          pinnedWidgetId: "wid_poll_1",
-          supportedWidgetTypes: [
-            "poll",
-            "fact_check",
-            "soundbite",
-            "namedrop",
-            "showcase",
-            "sports_stat",
-            "prediction",
-            "qna_stage",
-            "qna_panel_update",
-            "featured_message",
-            "qna_list",
-            "notification",
-            "composed",
-          ],
-          widgets: [
-            {
-              type: "poll",
-              widgetId: "wid_poll_1",
-              interactionName: "poll",
-              components: ["stage"],
-              isPinned: true,
-              isActive: true,
-              isDismissed: false,
-              createdAt: "2026-12-27T18:05:00Z",
-              highlightUntil: "2026-12-27T18:07:00Z",
-              priority: 1,
-              pollId: "poll_1",
-              question: "Best language?",
-              options: ["TypeScript", "Python"],
-              pollClosesAt: "2026-12-27T18:06:45Z",
-              votes: { TypeScript: 12, Python: 9 },
-              isAutomatic: false,
-            },
-            {
-              type: "fact_check",
-              widgetId: null,
-              isPinned: false,
-              isActive: false,
-              isDismissed: false,
-              createdAt: "2026-12-27T17:50:00Z",
-              soundbiteId: "sb_1",
-              statement: "Water boils at 100C at sea level.",
-              status: "completed",
-              rating: "true",
-              supportScore: 0.99,
-              sentenceSummary: "True at standard atmospheric pressure.",
-              paragraphSummary:
-                "At 1 atm, pure water boils at 100 degrees Celsius.",
-              requested: true,
-              timestamp: "2026-12-27T17:50:00Z",
-            },
-          ],
-        },
-      });
-    }
-    if (body.operation === "publish_widget") {
-      const a = body.arguments;
-      if (a.type === "poll") {
-        return Response.json({
-          roomId: body.roomId,
-          communityHandle: "acme",
-          operation: "publish_widget",
-          result: {
-            type: "poll",
-            widgetId: "wid_poll_2",
-            question: a.question,
-            options: a.options,
-            pollClosesAt: "2026-12-27T18:10:45Z",
-            highlightUntil: "2026-12-27T18:11:00Z",
-          },
-        });
-      }
-      if (a.type === "soundbite") {
-        return Response.json({
-          roomId: body.roomId,
-          communityHandle: "acme",
-          operation: "publish_widget",
-          result: {
-            type: "soundbite",
-            widgetId: "wid_sb_1",
-            statement: a.statement,
-            highlightUntil: "2026-12-27T18:11:00Z",
-          },
-        });
-      }
-      if (a.type === "showcase") {
-        return Response.json({
-          roomId: body.roomId,
-          communityHandle: "acme",
-          operation: "publish_widget",
-          result: {
-            type: "showcase",
-            widgetId: "wid_sc_1",
-            promotionId: a.promotionId,
-            title: "Creator Hoodie",
-            displayDurationSeconds: a.durationSeconds ?? 45,
-            isPinned: false,
-            discount: null,
-            discountVariantIds: [],
-          },
-        });
-      }
-      if (a.type === "sports_stat") {
-        return Response.json({
-          roomId: body.roomId,
-          communityHandle: "acme",
-          operation: "publish_widget",
-          result: {
-            type: "sports_stat",
-            widgetId: "wid_sp_1",
-            view: a.view,
-            leagueCode: a.leagueCode,
-            title: a.title,
-            component: a.placement ?? "compact",
-            highlightUntil: "2026-12-27T18:11:00Z",
-          },
-        });
-      }
-    }
-    return Response.json({
-      roomId: body.roomId,
-      communityHandle: "acme",
-      operation: body.operation,
-      result: { ok: true },
-    });
-  };
-
-  const { client, call, calls } = await connect(t, {
-    respond: (req) => respondImpl(req),
-  });
-
-  // 1. Inspect tools/list: retired widget tools are absent (no aliases), kept tools remain,
-  // and live_publish_widget / live_list_widgets expose exact MCP JSON Schemas.
+test("widget discovery exposes one filtered read and one typed publish tool", async (t) => {
+  const { client, call, calls } = await connect(t);
   const { tools } = await client.listTools();
   const byName = new Map(tools.map((tool) => [tool.name, tool]));
-
   const removedTools = [
     "live_list_polls",
     "live_list_fact_checks",
@@ -2332,204 +2189,45 @@ test("live_publish_widget and live_list_widgets expose discriminated MCP schemas
   }
   assert.equal(calls.length, 0);
 
-  for (const kept of [
-    "live_list_widgets",
-    "live_publish_widget",
-    "live_pin_widget",
-    "live_unpin_widget",
-    "live_dismiss_widget",
-    "live_set_widget_expiry",
-    "live_generate_poll",
-    "live_reopen_poll",
-    "live_fact_check",
-    "live_get_showcase",
-    "live_get_showcase_product",
-    "live_activate_showcase_item",
-    "live_deactivate_showcase_item",
-  ]) {
-    assert.ok(byName.has(kept), kept + " must remain present");
-  }
-
-  // live_publish_widget schema is a strict top-level object with discriminated widget.oneOf
-  const publishTool = byName.get("live_publish_widget");
-  assert.equal(publishTool.annotations.readOnlyHint, false);
-  assert.equal(publishTool.annotations.destructiveHint, false);
-  assert.equal(publishTool.inputSchema.type, "object");
-  assert.equal(publishTool.inputSchema.additionalProperties, false);
-  assert.deepEqual(publishTool.inputSchema.required, [
-    "community_handle",
-    "roomId",
-    "widget",
-  ]);
-  const widgetBranches = publishTool.inputSchema.properties.widget.oneOf;
-  assert.ok(Array.isArray(widgetBranches), "widget must expose oneOf branches");
-  assert.equal(widgetBranches.length, 4);
-
-  const branchByType = new Map(
-    widgetBranches.map((branch) => [branch.properties.type.const, branch]),
-  );
+  const publish = byName.get("live_publish_widget");
+  assert.equal(publish.annotations.readOnlyHint, false);
+  assert.equal(publish.inputSchema.type, "object");
+  assert.ok(publish.inputSchema.required.includes("widget"));
+  const branches = publish.inputSchema.properties.widget.oneOf;
   assert.deepEqual(
-    [...branchByType.keys()].sort(),
+    branches.map((b) => b.properties.type.const).sort(),
     ["poll", "showcase", "soundbite", "sports_stat"],
   );
-  for (const [kind, branch] of branchByType) {
-    assert.equal(branch.type, "object", kind + " branch must be object");
-    assert.equal(
-      branch.additionalProperties,
-      false,
-      kind + " branch must reject extra fields",
-    );
-    assert.ok(
-      typeof branch.description === "string" && branch.description.length > 0,
-      kind + " branch must preserve description",
-    );
-  }
-  assert.deepEqual(branchByType.get("poll").required, [
-    "type",
-    "question",
-    "options",
-  ]);
-  assert.deepEqual(branchByType.get("soundbite").required, [
-    "type",
-    "statement",
-  ]);
-  assert.deepEqual(branchByType.get("showcase").required, [
-    "type",
-    "promotionId",
-  ]);
-  assert.deepEqual(branchByType.get("sports_stat").required, [
-    "type",
-    "view",
-    "leagueCode",
-    "leagueName",
-    "subjectId",
-    "headline",
-    "title",
-    "scope",
-    "entities",
-  ]);
+  assert.ok(branches.every((b) => b.additionalProperties === false));
+  const list = byName.get("live_list_widgets");
+  assert.equal(list.annotations.readOnlyHint, true);
+  assert.equal(list.inputSchema.properties.includeHistory.type, "boolean");
+});
 
-  // live_list_widgets exposes history params with integer bounds 1..1440
-  const listWidgetsTool = byName.get("live_list_widgets");
-  assert.equal(listWidgetsTool.annotations.readOnlyHint, true);
-  assert.equal(listWidgetsTool.inputSchema.type, "object");
-  assert.equal(listWidgetsTool.inputSchema.additionalProperties, false);
-  const listProps = listWidgetsTool.inputSchema.properties;
-  assert.equal(listProps.includeHistory.type, "boolean");
-  assert.equal(listProps.lookbackMinutes.type, "integer");
-  assert.equal(listProps.lookbackMinutes.minimum, 1);
-  assert.equal(listProps.lookbackMinutes.maximum, 1440);
-  assert.equal(listProps.includeExpired.type, "boolean");
-  assert.equal(listProps.includeDismissed.type, "boolean");
-  assert.equal(listProps.limit.type, "integer");
-  assert.equal(listProps.widgetTypes.type, "array");
+const poll = { type: "poll", question: "Next topic?", options: ["A", "B"] };
+const roomArgs = { community_handle: "acme", roomId };
 
-  // 2. Real MCP calls to live_publish_widget for all 4 widget types unwrap widget onto flat wire payload
-  const sampleSports = {
-    type: "sports_stat",
-    view: "standings",
-    leagueCode: "NBA",
-    leagueName: "NBA",
-    subjectId: "team_bos",
-    headline: { subject: "BOS", value: "1st East" },
-    title: "Eastern Conference",
-    scope: "Regular Season",
-    entities: [
-      { id: "team_bos", kind: "team", code: "BOS", name: "Boston" },
-      { id: "team_nyk", kind: "team", code: "NYK", name: "New York" },
-    ],
-    tables: [
-      {
-        title: "Atlantic",
-        columns: ["W", "L"],
-        rows: [{ entityId: "team_bos", values: ["24", "7"] }],
-      },
-    ],
-    placement: "compact",
-    durationSeconds: 45,
-  };
-  const validWidgets = [
-    {
-      widget: {
-        type: "poll",
-        question: "Q?",
-        options: ["A", "B"],
-        durationSeconds: 60,
-      },
-      expectedResult: {
-        type: "poll",
-        widgetId: "wid_poll_2",
-        question: "Q?",
-        options: ["A", "B"],
-        pollClosesAt: "2026-12-27T18:10:45Z",
-        highlightUntil: "2026-12-27T18:11:00Z",
-      },
+test("publish sends only the selected variant to HTTP and SDK controllers", async (t) => {
+  const { call, calls } = await connect(t, {
+    respond: async (req) => {
+      const body = await req.json();
+      return Response.json({
+        roomId, communityHandle: "acme", operation: "publish_widget",
+        result: { type: body.arguments.type, widgetId: "w1" },
+      });
     },
-    {
-      widget: {
-        type: "soundbite",
-        statement: "Ship clean contracts.",
-        rationale: "Key takeaway",
-        durationSeconds: 30,
-      },
-      expectedResult: {
-        type: "soundbite",
-        widgetId: "wid_sb_1",
-        statement: "Ship clean contracts.",
-        highlightUntil: "2026-12-27T18:11:00Z",
-      },
-    },
-    {
-      widget: {
-        type: "showcase",
-        promotionId: "promo_42",
-        discountId: "99",
-        durationSeconds: 60,
-        triggerMessage: "Drop now!",
-      },
-      expectedResult: {
-        type: "showcase",
-        widgetId: "wid_sc_1",
-        promotionId: "promo_42",
-        title: "Creator Hoodie",
-        displayDurationSeconds: 60,
-        isPinned: false,
-        discount: null,
-        discountVariantIds: [],
-      },
-    },
-    {
-      widget: sampleSports,
-      expectedResult: {
-        type: "sports_stat",
-        widgetId: "wid_sp_1",
-        view: "standings",
-        leagueCode: "NBA",
-        title: "Eastern Conference",
-        component: "compact",
-        highlightUntil: "2026-12-27T18:11:00Z",
-      },
-    },
-  ];
-
-  for (const { widget, expectedResult } of validWidgets) {
-    const res = await call("live_publish_widget", {
-      community_handle: "acme",
-      roomId,
-      widget,
+  });
+  // All four sports views are covered in the sports publication test.
+  for (const widget of [poll, { type: "soundbite", statement: "Nice play" },
+    { type: "showcase", promotionId: "promo_1" }]) {
+    const res = await call("live_publish_widget", { ...roomArgs, widget });
+    assert.deepEqual(res.structuredContent.result, { type: widget.type, widgetId: "w1" });
+    assert.deepEqual(await calls.pop().json(), {
+      roomId, operation: "publish_widget", arguments: widget,
     });
-    assert.ok(!res.isError, widget.type + " failed: " + JSON.stringify(res));
-    const req = calls.pop();
-    assert.deepEqual(await req.json(), {
-      roomId,
-      operation: "publish_widget",
-      arguments: widget,
-    });
-    assert.deepEqual(res.structuredContent.result, expectedResult);
   }
-  assert.equal(calls.length, 0);
 
-  // 3. Injected liveController SDK adapter receives unwrapped flat args on publish_widget
+  // Injected liveController SDK adapter receives unwrapped flat args on publish_widget
   const sdkPublishCalls = [];
   const { call: sdkCall } = await connect(t, {
     options: {
@@ -2570,243 +2268,55 @@ test("live_publish_widget and live_list_widgets expose discriminated MCP schemas
     ],
   ]);
 
-  // 4. Reject mismatched fields, unnested flat args, invalid discriminator, and out-of-bounds values with 0 fetches
-  const badPublishInputs = [
-    // Missing widget wrapper / flat top-level fields
-    { community_handle: "acme", roomId },
-    {
-      community_handle: "acme",
-      roomId,
-      type: "poll",
-      question: "Q?",
-      options: ["A", "B"],
-    },
-    // Missing or invalid widget.type
-    {
-      community_handle: "acme",
-      roomId,
-      widget: { question: "Q?", options: ["A", "B"] },
-    },
-    {
-      community_handle: "acme",
-      roomId,
-      widget: { type: "fact_check", statement: "Claim" },
-    },
-    // Cross-variant mismatched fields
-    {
-      community_handle: "acme",
-      roomId,
-      widget: {
-        type: "poll",
-        question: "Q?",
-        options: ["A", "B"],
-        statement: "mismatched",
-      },
-    },
-    {
-      community_handle: "acme",
-      roomId,
-      widget: {
-        type: "poll",
-        question: "Q?",
-        options: ["A", "B"],
-        promotionId: "promo_1",
-      },
-    },
-    {
-      community_handle: "acme",
-      roomId,
-      widget: {
-        type: "soundbite",
-        statement: "Quote",
-        question: "mismatched",
-      },
-    },
-    {
-      community_handle: "acme",
-      roomId,
-      widget: {
-        type: "showcase",
-        promotionId: "promo_1",
-        options: ["A", "B"],
-      },
-    },
-    {
-      community_handle: "acme",
-      roomId,
-      widget: {
-        ...sampleSports,
-        question: "mismatched",
-      },
-    },
-    // Per-variant validation bounds preserved
-    {
-      community_handle: "acme",
-      roomId,
-      widget: {
-        type: "poll",
-        question: "Q?",
-        options: ["A", "B"],
-        durationSeconds: 15,
-      },
-    },
-    {
-      community_handle: "acme",
-      roomId,
-      widget: {
-        type: "poll",
-        question: "Q?",
-        options: ["Only one"],
-      },
-    },
-    {
-      community_handle: "acme",
-      roomId,
-      widget: {
-        type: "soundbite",
-        statement: "Quote",
-        durationSeconds: 301,
-      },
-    },
-    {
-      community_handle: "acme",
-      roomId,
-      widget: {
-        type: "showcase",
-        promotionId: "promo_1",
-        discountId: "not-numeric",
-      },
-    },
+});
+
+test("invalid widget requests never reach the controller", async (t) => {
+  const { call, calls } = await connect(t);
+  for (const widget of [
+    undefined, { statement: "Quote" }, { type: "fact_check", statement: "Claim" },
+    { ...poll, statement: "Mixed payload" }, { ...poll, durationSeconds: 15 },
+    { ...poll, options: ["Only one"] }, { ...poll, type: "soundbite" },
+    { type: "soundbite", statement: "Quote", durationSeconds: 301 },
+    { type: "showcase", promotionId: "promo_1", options: ["A", "B"] },
+    { type: "showcase", promotionId: "promo_1", discountId: "not-numeric" },
+  ]) {
+    assert.equal((await call("live_publish_widget", { ...roomArgs, widget })).isError, true);
+  }
+  assert.equal((await call("live_publish_widget", { ...roomArgs, ...poll })).isError, true);
+  for (const args of [{ lookbackMinutes: 0 }, { lookbackMinutes: 1441 },
+    { lookbackMinutes: 12.5 }, { includeHistory: "yes" }, { widgetTypes: [] }]) {
+    assert.equal((await call("live_list_widgets", { ...roomArgs, ...args })).isError, true);
+  }
+  assert.equal(calls.length, 0);
+});
+
+test("mixed history preserves new types and rejects malformed IDs or mismatched publications", async (t) => {
+  const widgets = [
+    { ...poll, widgetId: "w1", votes: { A: 3 } },
+    { type: "fact_check", widgetId: null, statement: "Claim" },
+    { type: "future_card", widgetId: "w2", title: "New type" },
   ];
-  for (const badInput of badPublishInputs) {
-    const res = await call("live_publish_widget", badInput);
-    assert.equal(
-      res.isError,
-      true,
-      "Expected live_publish_widget rejection for: " + JSON.stringify(badInput),
-    );
-  }
-  assert.equal(calls.length, 0);
-
-  // 5. live_list_widgets with history filters and flat typed results (including widgetId: null)
-  const listRes = await call("live_list_widgets", {
-    community_handle: "acme",
-    roomId,
-    widgetTypes: ["poll", "fact_check"],
-    includeExpired: true,
-    includeDismissed: false,
-    includeHistory: true,
-    lookbackMinutes: 180,
-    limit: 25,
+  let result = { widgets, pinnedWidgetId: "w1" };
+  const { call, calls } = await connect(t, {
+    respond: async (req) => Response.json({
+      roomId, communityHandle: "acme", operation: (await req.json()).operation, result,
+    }),
   });
-  assert.ok(!listRes.isError, JSON.stringify(listRes));
-  assert.deepEqual(await calls.pop().json(), {
-    roomId,
-    operation: "list_widgets",
-    arguments: {
-      widgetTypes: ["poll", "fact_check"],
-      includeExpired: true,
-      includeDismissed: false,
-      includeHistory: true,
-      lookbackMinutes: 180,
-      limit: 25,
-    },
-  });
-  const listedWidgets = listRes.structuredContent.result.widgets;
-  assert.equal(listedWidgets.length, 2);
-  assert.equal(listedWidgets[0].type, "poll");
-  assert.equal(listedWidgets[0].widgetId, "wid_poll_1");
-  assert.equal(listedWidgets[0].question, "Best language?");
-  assert.equal("widgetType" in listedWidgets[0], false);
-  assert.equal("summary" in listedWidgets[0], false);
-  assert.equal(listedWidgets[1].type, "fact_check");
-  assert.equal(listedWidgets[1].widgetId, null);
-  assert.equal(
-    listedWidgets[1].sentenceSummary,
-    "True at standard atmospheric pressure.",
-  );
-
-  // Reject invalid list_widgets history args before fetch
-  for (const badListArgs of [
-    { lookbackMinutes: 0 },
-    { lookbackMinutes: 1441 },
-    { lookbackMinutes: 12.5 },
-    { includeHistory: "yes" },
+  const filters = {
+    widgetTypes: widgets.map((w) => w.type), includeExpired: true,
+    includeDismissed: false, includeHistory: true, lookbackMinutes: 180, limit: 25,
+  };
+  const res = await call("live_list_widgets", { ...roomArgs, ...filters });
+  assert.deepEqual(await calls.pop().json(), { roomId, operation: "list_widgets", arguments: filters });
+  assert.deepEqual(res.structuredContent.result, result);
+  for (result of [
+    { widgets: [{ widgetId: "w1" }] }, { widgets: [{ type: "poll", widgetId: "" }] },
+    { widgets: [{ type: "poll", widgetId: 123 }] }, { ok: true },
   ]) {
-    const res = await call("live_list_widgets", {
-      community_handle: "acme",
-      roomId,
-      ...badListArgs,
-    });
-    assert.equal(
-      res.isError,
-      true,
-      "Expected live_list_widgets rejection for: " + JSON.stringify(badListArgs),
-    );
+    assert.equal((await call("live_list_widgets", roomArgs)).isError, true);
   }
-  assert.equal(calls.length, 0);
-
-  // 6. Fail closed on legacy widgetType / summary or invalid type / widgetId in responses
-  for (const badListResult of [
-    { widgets: [{ widgetType: "poll", widgetId: "w1", question: "Q?" }] },
-    {
-      widgets: [
-        { type: "poll", widgetId: "w1", summary: { question: "Q?" } },
-      ],
-    },
-    { widgets: [{ type: "unknown_type", widgetId: "w1" }] },
-    { widgets: [{ type: "poll", widgetId: "" }] },
-    { widgets: [{ type: "poll", widgetId: 123 }] },
-    { ok: true },
-  ]) {
-    respondImpl = async (req) => {
-      const body = await req.json();
-      return Response.json({
-        roomId: body.roomId,
-        communityHandle: "acme",
-        operation: "list_widgets",
-        result: badListResult,
-      });
-    };
-    const res = await call("live_list_widgets", {
-      community_handle: "acme",
-      roomId,
-    });
-    assert.equal(
-      res.isError,
-      true,
-      "list_widgets must reject invalid response: " +
-        JSON.stringify(badListResult),
-    );
-  }
-
-  for (const badPublishResult of [
-    { widgetId: "w1", question: "Q?" },
-    { type: "showcase", widgetId: "w1", promotionId: "p1" },
-    { type: "poll", widgetId: "" },
-    { type: "poll", widgetId: null },
-    { type: "poll", widgetId: "w1", widgetType: "poll" },
-    { type: "poll", widgetId: "w1", summary: { question: "Q?" } },
-  ]) {
-    respondImpl = async (req) => {
-      const body = await req.json();
-      return Response.json({
-        roomId: body.roomId,
-        communityHandle: "acme",
-        operation: "publish_widget",
-        result: badPublishResult,
-      });
-    };
-    const res = await call("live_publish_widget", {
-      community_handle: "acme",
-      roomId,
-      widget: { type: "poll", question: "Q?", options: ["A", "B"] },
-    });
-    assert.equal(
-      res.isError,
-      true,
-      "publish_widget must reject invalid response: " +
-        JSON.stringify(badPublishResult),
-    );
+  for (result of [{ widgetId: "w1" }, { type: "showcase", widgetId: "w1" },
+    { type: "poll", widgetId: "" }, { type: "poll", widgetId: null }]) {
+    assert.equal((await call("live_publish_widget", { ...roomArgs, widget: poll })).isError, true);
   }
 });

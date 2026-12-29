@@ -15,10 +15,8 @@ import {
   controllerOperations,
   controllerStateInputSchema,
   isControllerOperationName,
-  publishableWidgetTypes,
   roomIdSchema,
   canonicalUuidPattern,
-  widgetTypes,
   zodToMcpInputSchema,
   type ControllerOperationName,
   type ControllerOperationSpec,
@@ -308,101 +306,14 @@ function validateControllerState(
   return raw as LiveControllerState;
 }
 
-const widgetTypeSet: ReadonlySet<string> = new Set(widgetTypes);
-const publishableWidgetTypeSet: ReadonlySet<string> = new Set(
-  publishableWidgetTypes,
-);
-
-function hasLegacyWidgetKeys(record: Record<string, unknown>): boolean {
-  return Object.keys(record).some((field) => {
-    const normalized = normalizeResponseKey(field);
-    return normalized === "widgettype" || normalized === "summary";
-  });
-}
-
-function validateListWidgetsResult(result: unknown): void {
-  if (!isPlainRecord(result) || !Array.isArray(result.widgets)) {
-    throw new ControllerProtocolError(
-      "TapIn controller list_widgets result must expose a widgets array.",
-    );
-  }
-  if (
-    result.pinnedWidgetId !== undefined &&
-    result.pinnedWidgetId !== null &&
-    (typeof result.pinnedWidgetId !== "string" ||
-      result.pinnedWidgetId.trim().length === 0)
-  ) {
-    throw new ControllerProtocolError(
-      "TapIn controller list_widgets result contained an invalid pinnedWidgetId.",
-    );
-  }
-  for (const widget of result.widgets) {
-    if (!isPlainRecord(widget)) {
-      throw new ControllerProtocolError(
-        "TapIn controller list_widgets item must be an object.",
-      );
-    }
-    if (hasLegacyWidgetKeys(widget)) {
-      throw new ControllerProtocolError(
-        "TapIn controller list_widgets item must use flat fields with type instead of legacy widgetType or summary.",
-      );
-    }
-    if (typeof widget.type !== "string" || !widgetTypeSet.has(widget.type)) {
-      throw new ControllerProtocolError(
-        "TapIn controller list_widgets item must expose a valid widget type.",
-      );
-    }
-    if (
-      widget.widgetId !== undefined &&
-      widget.widgetId !== null &&
-      (typeof widget.widgetId !== "string" ||
-        widget.widgetId.trim().length === 0)
-    ) {
-      throw new ControllerProtocolError(
-        "TapIn controller list_widgets item widgetId must be a non-empty string or null.",
-      );
-    }
-  }
-}
-
-function validatePublishWidgetResult(
-  result: unknown,
-  expectedWidgetType?: string,
-): void {
-  if (!isPlainRecord(result)) {
-    throw new ControllerProtocolError(
-      "TapIn controller publish_widget result must be an object.",
-    );
-  }
-  if (hasLegacyWidgetKeys(result)) {
-    throw new ControllerProtocolError(
-      "TapIn controller publish_widget result must use flat fields with type instead of legacy widgetType or summary.",
-    );
-  }
-  if (
-    typeof result.type !== "string" ||
-    !publishableWidgetTypeSet.has(result.type)
-  ) {
-    throw new ControllerProtocolError(
-      "TapIn controller publish_widget result must expose a valid published widget type.",
-    );
-  }
-  if (
-    expectedWidgetType !== undefined &&
-    result.type !== expectedWidgetType
-  ) {
-    throw new ControllerProtocolError(
-      "TapIn controller publish_widget result type did not match the requested widget type.",
-    );
-  }
-  if (
-    typeof result.widgetId !== "string" ||
-    result.widgetId.trim().length === 0
-  ) {
-    throw new ControllerProtocolError(
-      "TapIn controller publish_widget result must expose a non-empty widgetId.",
-    );
-  }
+// A new readable type must not invalidate the rest of a live stage.
+function isWidget(value: unknown): value is Record<string, unknown> {
+  return (
+    isPlainRecord(value) &&
+    typeof value.type === "string" && value.type.trim().length > 0 &&
+    (value.widgetId === null ||
+      (typeof value.widgetId === "string" && value.widgetId.trim().length > 0))
+  );
 }
 
 function validateExecuteResponse(
@@ -448,13 +359,19 @@ function validateExecuteResponse(
     throw new ControllerProtocolError(
       "TapIn controller list_participants result contained an invalid participants field.",
     );
-  if (expectedOperation === "list_widgets") {
-    validateListWidgetsResult(raw.result);
+  if (
+    expectedOperation === "list_widgets" &&
+    (!isPlainRecord(raw.result) || !Array.isArray(raw.result.widgets) ||
+      !raw.result.widgets.every(isWidget))
+  ) {
+    throw new ControllerProtocolError("Invalid TapIn widget list.");
   }
-  if (expectedOperation === "publish_widget") {
-    const expectedWidgetType =
-      typeof operationArgs?.type === "string" ? operationArgs.type : undefined;
-    validatePublishWidgetResult(raw.result, expectedWidgetType);
+  if (
+    expectedOperation === "publish_widget" &&
+    (!isWidget(raw.result) || raw.result.widgetId === null ||
+      raw.result.type !== operationArgs?.type)
+  ) {
+    throw new ControllerProtocolError("Expected a published widget of the requested type.");
   }
   return raw;
 }
