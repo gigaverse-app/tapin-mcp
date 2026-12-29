@@ -1,6 +1,6 @@
 import type { Tool } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import { publishSportsCardArgsSchema } from "./controller-sports.js";
+import { publishSportsStatWidgetSchema } from "./controller-sports.js";
 
 export const communityHandleSchema = z
   .string()
@@ -193,7 +193,7 @@ const recordingVisibilitySchema = z.enum([
 
 const backendStreamRoleSchema = z.enum(["host", "viewer"]);
 
-const widgetTypeSchema = z.enum([
+export const widgetTypes = [
   "poll",
   "fact_check",
   "soundbite",
@@ -207,7 +207,16 @@ const widgetTypeSchema = z.enum([
   "qna_list",
   "notification",
   "composed",
-]);
+] as const;
+
+const widgetTypeSchema = z.enum(widgetTypes);
+
+export const publishableWidgetTypes = [
+  "poll",
+  "soundbite",
+  "sports_stat",
+  "showcase",
+] as const;
 
 // INVARIANT: Live controller tools operate strictly on the active live room, never
 // community-wide defaults; reject any scope other than "live" before any HTTP call.
@@ -307,12 +316,112 @@ const rtmpArgsSchema = z
   })
   .strict();
 
-const lookbackListArgsSchema = z
+const publishPollWidgetSchema = z
   .object({
-    lookbackMinutes: lookbackMinutesDaySchema.optional(),
-    limit: listLimit100Schema.optional(),
+    type: z
+      .literal("poll")
+      .describe("Publish a custom audience poll widget."),
+    question: z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .describe("Poll question shown on stage (1-200 chars)."),
+    options: z
+      .array(z.string().trim().min(1).max(100))
+      .min(2)
+      .max(6)
+      .refine(
+        (items) =>
+          new Set(items.map((item) => item.toLowerCase())).size === items.length,
+        "Poll options must be unique.",
+      )
+      .describe(
+        "Between 2 and 6 unique non-empty poll choices (1-100 chars each).",
+      ),
+    durationSeconds: z
+      .number()
+      .int()
+      .min(16)
+      .max(600)
+      .optional()
+      .describe("Optional total stage display duration in seconds (16-600)."),
   })
-  .strict();
+  .strict()
+  .describe(
+    "Publish a custom audience poll with explicit question and unique options to the live stage.",
+  );
+
+const publishSoundbiteWidgetSchema = z
+  .object({
+    type: z
+      .literal("soundbite")
+      .describe("Publish a highlighted quote soundbite widget."),
+    statement: z
+      .string()
+      .trim()
+      .min(1)
+      .max(500)
+      .describe("Quote text shown on the soundbite card (1-500 chars)."),
+    rationale: z
+      .string()
+      .trim()
+      .min(1)
+      .max(500)
+      .optional()
+      .describe("Optional rationale for selecting the quote (1-500 chars)."),
+    durationSeconds: z
+      .number()
+      .int()
+      .min(5)
+      .max(300)
+      .optional()
+      .describe("Optional display duration in seconds (5-300)."),
+  })
+  .strict()
+  .describe("Publish a highlighted quote soundbite widget to the live stage.");
+
+const publishShowcaseWidgetSchema = z
+  .object({
+    type: z
+      .literal("showcase")
+      .describe("Feature a showcase product widget on the live stage."),
+    promotionId: promotionIdSchema.describe(
+      "Showcase promotion ID from live_get_showcase.",
+    ),
+    discountId: numericIdStringSchema
+      .optional()
+      .describe("Optional numeric discount ID to apply on stage."),
+    durationSeconds: z
+      .number()
+      .int()
+      .min(5)
+      .max(300)
+      .optional()
+      .describe("Optional display duration in seconds (5-300)."),
+    triggerMessage: z
+      .string()
+      .trim()
+      .min(1)
+      .max(300)
+      .optional()
+      .describe("Optional short trigger message (1-300 chars)."),
+  })
+  .strict()
+  .describe(
+    "Feature a showcase product on the live stage with optional discount and display duration.",
+  );
+
+const publishWidgetPayloadSchema = z
+  .discriminatedUnion("type", [
+    publishPollWidgetSchema,
+    publishSoundbiteWidgetSchema,
+    publishSportsStatWidgetSchema,
+    publishShowcaseWidgetSchema,
+  ])
+  .describe(
+    "Typed widget payload discriminated by type ('poll', 'soundbite', 'sports_stat', or 'showcase').",
+  );
 
 const emptyArgsSchema = z.object({}).strict();
 
@@ -328,6 +437,9 @@ export interface ControllerOperationDefinition {
   readonly title: string;
   readonly description: string;
   readonly argsSchema: z.ZodObject<z.ZodRawShape>;
+  readonly unwrapControllerArgs?: (
+    args: Record<string, unknown>,
+  ) => Record<string, unknown>;
 }
 
 function op<T extends string>(
@@ -966,7 +1078,7 @@ export const controllerOperations = [
   }),
 
   // =========================================================================
-  // AI Widgets: stage widgets (1 read + 4 writes)
+  // AI Widgets: stage widgets (1 read + 5 writes)
   // =========================================================================
   op("list_widgets", {
     owner: "ai",
@@ -974,15 +1086,57 @@ export const controllerOperations = [
     destructive: false,
     title: "List live widgets",
     description:
-      "List active and recent stage and interaction widgets in the live room.",
+      "List active and recent stage widgets in the live room, optionally filtered by widgetTypes or expanded with persisted widget history via includeHistory and lookbackMinutes. Items use type, nullable widgetId for history records, and flat widget fields.",
     argsSchema: z
       .object({
-        limit: listLimit100Schema.optional(),
-        includeExpired: z.boolean().optional(),
-        includeDismissed: z.boolean().optional(),
-        widgetTypes: z.array(widgetTypeSchema).min(1).max(20).optional(),
+        limit: listLimit100Schema
+          .optional()
+          .describe(
+            "Maximum recent stage widgets inspected and history items returned (1-100, default 30).",
+          ),
+        includeExpired: z
+          .boolean()
+          .optional()
+          .describe(
+            "Include unpinned stage widgets past highlightUntil (default false).",
+          ),
+        includeDismissed: z
+          .boolean()
+          .optional()
+          .describe("Include explicitly dismissed stage widgets (default false)."),
+        widgetTypes: z
+          .array(widgetTypeSchema)
+          .min(1)
+          .max(20)
+          .optional()
+          .describe("Optional filter restricting returned widget types."),
+        includeHistory: z
+          .boolean()
+          .optional()
+          .describe(
+            "Include persisted widget history (polls, fact-checks, soundbites) without a matching stage card (default false; history items have null widgetId).",
+          ),
+        lookbackMinutes: lookbackMinutesDaySchema
+          .optional()
+          .describe(
+            "How far back in minutes to read persisted widget history (1-1440, default 180).",
+          ),
       })
       .strict(),
+  }),
+  op("publish_widget", {
+    owner: "ai",
+    access: "full",
+    destructive: false,
+    title: "Publish live widget",
+    description:
+      "Publish a stage widget to the active live room. Pass a typed widget object in widget with type 'poll' (custom audience poll), 'soundbite' (highlighted quote), 'sports_stat' (structured sports stat card without external URLs), or 'showcase' (featured showcase product). Returns a flat typed result with type, widgetId, and widget-specific details.",
+    argsSchema: z
+      .object({
+        widget: publishWidgetPayloadSchema,
+      })
+      .strict(),
+    unwrapControllerArgs: (args) => args.widget as Record<string, unknown>,
   }),
   op("pin_widget", {
     owner: "ai",
@@ -1024,16 +1178,8 @@ export const controllerOperations = [
   }),
 
   // =========================================================================
-  // AI Widgets: polls (1 read + 3 writes)
+  // AI Widgets: polls & fact-check (3 writes)
   // =========================================================================
-  op("list_polls", {
-    owner: "ai",
-    access: "read",
-    destructive: false,
-    title: "List live polls",
-    description: "List polls created during the active live room.",
-    argsSchema: lookbackListArgsSchema,
-  }),
   op("generate_poll", {
     owner: "ai",
     access: "full",
@@ -1044,31 +1190,6 @@ export const controllerOperations = [
     argsSchema: z
       .object({
         timestamp: isoTimestampSchema.optional(),
-      })
-      .strict(),
-  }),
-  op("create_poll", {
-    owner: "ai",
-    access: "full",
-    destructive: false,
-    title: "Create live poll",
-    description:
-      "Publish a custom audience poll with explicit question and unique options to the live stage.",
-    argsSchema: z
-      .object({
-        question: z.string().trim().min(1).max(200),
-        options: z
-          .array(z.string().trim().min(1).max(100))
-          .min(2)
-          .max(6)
-          .refine(
-            (items) =>
-              new Set(items.map((item) => item.toLowerCase())).size ===
-              items.length,
-            "Poll options must be unique.",
-          )
-          .describe("Between 2 and 6 unique non-empty poll choices (1-100 chars each)."),
-        durationSeconds: z.number().int().min(16).max(600).optional(),
       })
       .strict(),
   }),
@@ -1084,18 +1205,6 @@ export const controllerOperations = [
         durationSeconds: z.number().int().min(16).max(600).optional(),
       })
       .strict(),
-  }),
-
-  // =========================================================================
-  // AI Widgets: fact-checks (1 read + 1 write)
-  // =========================================================================
-  op("list_fact_checks", {
-    owner: "ai",
-    access: "read",
-    destructive: false,
-    title: "List live fact-checks",
-    description: "List fact-checks generated during the active live room.",
-    argsSchema: lookbackListArgsSchema,
   }),
   op("fact_check", {
     owner: "ai",
@@ -1113,60 +1222,7 @@ export const controllerOperations = [
   }),
 
   // =========================================================================
-  // AI Widgets: soundbites (1 read + 1 write)
-  // =========================================================================
-  op("list_soundbites", {
-    owner: "ai",
-    access: "read",
-    destructive: false,
-    title: "List live soundbites",
-    description: "List soundbites captured during the active live room.",
-    argsSchema: lookbackListArgsSchema,
-  }),
-  op("create_soundbite", {
-    owner: "ai",
-    access: "full",
-    destructive: false,
-    title: "Create live soundbite",
-    description:
-      "Publish a highlighted quote soundbite widget to the live stage.",
-    argsSchema: z
-      .object({
-        statement: z.string().trim().min(1).max(500),
-        rationale: z.string().trim().min(1).max(500).optional(),
-        durationSeconds: z.number().int().min(5).max(300).optional(),
-      })
-      .strict(),
-  }),
-
-  // =========================================================================
-  // AI Widgets: sports (1 read + 1 write)
-  // =========================================================================
-  op("list_sports_widgets", {
-    owner: "ai",
-    access: "read",
-    destructive: false,
-    title: "List live sports widgets",
-    description: "List active and recent sports stat widgets in the live room.",
-    argsSchema: z
-      .object({
-        limit: listLimit100Schema.optional(),
-        includeExpired: z.boolean().optional(),
-      })
-      .strict(),
-  }),
-  op("publish_sports_card", {
-    owner: "ai",
-    access: "full",
-    destructive: false,
-    title: "Publish live sports card",
-    description:
-      "Publish a structured sports stat card widget to the live stage without external URLs.",
-    argsSchema: publishSportsCardArgsSchema,
-  }),
-
-  // =========================================================================
-  // AI Widgets: showcase / promotions (2 reads + 3 writes)
+  // AI Widgets: showcase / promotions (2 reads + 2 writes)
   // =========================================================================
   op("get_showcase", {
     owner: "ai",
@@ -1197,22 +1253,6 @@ export const controllerOperations = [
       .object({
         promotionId: promotionIdSchema,
         discountId: numericIdStringSchema.optional(),
-      })
-      .strict(),
-  }),
-  op("push_showcase", {
-    owner: "ai",
-    access: "full",
-    destructive: false,
-    title: "Push showcase item to stage",
-    description:
-      "Feature a showcase product on the live stage with optional discount and display duration.",
-    argsSchema: z
-      .object({
-        promotionId: promotionIdSchema,
-        discountId: numericIdStringSchema.optional(),
-        durationSeconds: z.number().int().min(5).max(300).optional(),
-        triggerMessage: z.string().trim().min(1).max(300).optional(),
       })
       .strict(),
   }),

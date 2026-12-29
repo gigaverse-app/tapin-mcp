@@ -137,8 +137,13 @@ const requiredBodiesByView = {
   team_stats: ["game", "teamStats"],
 } as const;
 
-export const publishSportsCardArgsSchema = z
+export const publishSportsStatWidgetSchema = z
   .object({
+    type: z
+      .literal("sports_stat")
+      .describe(
+        "Publish a structured sports stat card widget without external URLs.",
+      ),
     view: z.enum(["game", "player_game", "standings", "team_stats"]),
     leagueCode: nonEmptyText(24),
     leagueName: nonEmptyText(80),
@@ -292,4 +297,7 @@ export const publishSportsCardArgsSchema = z
     if (value.subtitle !== undefined && value.takeaway === undefined) {
       addIssue(["subtitle"], "subtitle requires takeaway.");
     }
-  });
+  })
+  .describe(
+    "Publish a structured sports stat card widget to the live stage without external URLs.",
+  );

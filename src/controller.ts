@@ -15,8 +15,10 @@ import {
   controllerOperations,
   controllerStateInputSchema,
   isControllerOperationName,
+  publishableWidgetTypes,
   roomIdSchema,
   canonicalUuidPattern,
+  widgetTypes,
   zodToMcpInputSchema,
   type ControllerOperationName,
   type ControllerOperationSpec,
@@ -306,11 +308,109 @@ function validateControllerState(
   return raw as LiveControllerState;
 }
 
+const widgetTypeSet: ReadonlySet<string> = new Set(widgetTypes);
+const publishableWidgetTypeSet: ReadonlySet<string> = new Set(
+  publishableWidgetTypes,
+);
+
+function hasLegacyWidgetKeys(record: Record<string, unknown>): boolean {
+  return Object.keys(record).some((field) => {
+    const normalized = normalizeResponseKey(field);
+    return normalized === "widgettype" || normalized === "summary";
+  });
+}
+
+function validateListWidgetsResult(result: unknown): void {
+  if (!isPlainRecord(result) || !Array.isArray(result.widgets)) {
+    throw new ControllerProtocolError(
+      "TapIn controller list_widgets result must expose a widgets array.",
+    );
+  }
+  if (
+    result.pinnedWidgetId !== undefined &&
+    result.pinnedWidgetId !== null &&
+    (typeof result.pinnedWidgetId !== "string" ||
+      result.pinnedWidgetId.trim().length === 0)
+  ) {
+    throw new ControllerProtocolError(
+      "TapIn controller list_widgets result contained an invalid pinnedWidgetId.",
+    );
+  }
+  for (const widget of result.widgets) {
+    if (!isPlainRecord(widget)) {
+      throw new ControllerProtocolError(
+        "TapIn controller list_widgets item must be an object.",
+      );
+    }
+    if (hasLegacyWidgetKeys(widget)) {
+      throw new ControllerProtocolError(
+        "TapIn controller list_widgets item must use flat fields with type instead of legacy widgetType or summary.",
+      );
+    }
+    if (typeof widget.type !== "string" || !widgetTypeSet.has(widget.type)) {
+      throw new ControllerProtocolError(
+        "TapIn controller list_widgets item must expose a valid widget type.",
+      );
+    }
+    if (
+      widget.widgetId !== undefined &&
+      widget.widgetId !== null &&
+      (typeof widget.widgetId !== "string" ||
+        widget.widgetId.trim().length === 0)
+    ) {
+      throw new ControllerProtocolError(
+        "TapIn controller list_widgets item widgetId must be a non-empty string or null.",
+      );
+    }
+  }
+}
+
+function validatePublishWidgetResult(
+  result: unknown,
+  expectedWidgetType?: string,
+): void {
+  if (!isPlainRecord(result)) {
+    throw new ControllerProtocolError(
+      "TapIn controller publish_widget result must be an object.",
+    );
+  }
+  if (hasLegacyWidgetKeys(result)) {
+    throw new ControllerProtocolError(
+      "TapIn controller publish_widget result must use flat fields with type instead of legacy widgetType or summary.",
+    );
+  }
+  if (
+    typeof result.type !== "string" ||
+    !publishableWidgetTypeSet.has(result.type)
+  ) {
+    throw new ControllerProtocolError(
+      "TapIn controller publish_widget result must expose a valid published widget type.",
+    );
+  }
+  if (
+    expectedWidgetType !== undefined &&
+    result.type !== expectedWidgetType
+  ) {
+    throw new ControllerProtocolError(
+      "TapIn controller publish_widget result type did not match the requested widget type.",
+    );
+  }
+  if (
+    typeof result.widgetId !== "string" ||
+    result.widgetId.trim().length === 0
+  ) {
+    throw new ControllerProtocolError(
+      "TapIn controller publish_widget result must expose a non-empty widgetId.",
+    );
+  }
+}
+
 function validateExecuteResponse(
   raw: unknown,
   expectedCommunityHandle: string,
   expectedRoomId: string,
   expectedOperation: string,
+  operationArgs?: Record<string, unknown>,
 ): Record<string, unknown> {
   if (!isPlainRecord(raw))
     throw new ControllerProtocolError("Unexpected TapIn controller response.");
@@ -348,6 +448,14 @@ function validateExecuteResponse(
     throw new ControllerProtocolError(
       "TapIn controller list_participants result contained an invalid participants field.",
     );
+  if (expectedOperation === "list_widgets") {
+    validateListWidgetsResult(raw.result);
+  }
+  if (expectedOperation === "publish_widget") {
+    const expectedWidgetType =
+      typeof operationArgs?.type === "string" ? operationArgs.type : undefined;
+    validatePublishWidgetResult(raw.result, expectedWidgetType);
+  }
   return raw;
 }
 
@@ -623,6 +731,7 @@ export function createHttpLiveController(
         communityHandle,
         boundRoomId,
         operation,
+        args,
       );
     },
   };
@@ -875,11 +984,14 @@ export function createControllerTools(
       async invoke(rawArgs, signal) {
         const parsed = inputSchema.safeParse(rawArgs);
         if (!parsed.success) return failure(formatZodIssue(parsed.error));
-        const { community_handle, roomId, ...operationArgs } =
+        const { community_handle, roomId, ...mcpOperationArgs } =
           parsed.data as Record<string, unknown> & {
             community_handle: string;
             roomId: string;
           };
+        const operationArgs = spec.unwrapControllerArgs
+          ? spec.unwrapControllerArgs(mcpOperationArgs)
+          : mcpOperationArgs;
         try {
           const controller = makeController({
             communityHandle: community_handle,
@@ -901,6 +1013,7 @@ export function createControllerTools(
             community_handle,
             roomId,
             spec.operation,
+            operationArgs,
           );
           return {
             structuredContent: result,

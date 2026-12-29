@@ -214,7 +214,7 @@ test("shared creator live workflow works end-to-end via real MCP calls with exac
   }
 });
 
-test("read-only grants expose only read live tools and deny all 52 live write tools without network calls", async (t) => {
+test("read-only grants expose only read live tools and deny all 49 live write tools without network calls", async (t) => {
   const { client, call, calls } = await connect(t, { access: "read-only" });
   const { tools } = await client.listTools();
   const liveTools = tools.filter((tool) => tool.name.startsWith("live_"));
@@ -459,11 +459,14 @@ test("blocks slash/bang chat commands, untrusted attachment URLs, bad base64, an
   // Poll option over 100 chars
   assert.equal(
     (
-      await call("live_create_poll", {
+      await call("live_publish_widget", {
         community_handle: "acme",
         roomId,
-        question: "Pick one",
-        options: ["A", "x".repeat(101)],
+        widget: {
+          type: "poll",
+          question: "Pick one",
+          options: ["A", "x".repeat(101)],
+        },
       })
     ).isError,
     true,
@@ -620,10 +623,13 @@ test("blocks slash/bang chat commands, untrusted attachment URLs, bad base64, an
   ]) {
     assert.equal(
       (
-        await call("live_publish_sports_card", {
+        await call("live_publish_widget", {
           community_handle: "acme",
           roomId,
-          ...badSports,
+          widget: {
+            type: "sports_stat",
+            ...badSports,
+          },
         })
       ).isError,
       true,
@@ -686,14 +692,17 @@ test("blocks slash/bang chat commands, untrusted attachment URLs, bad base64, an
     ).isError,
     true,
   );
-  // Caller-supplied speaker identity on create_soundbite rejected
+  // Caller-supplied speaker identity on soundbite publish rejected
   assert.equal(
     (
-      await call("live_create_soundbite", {
+      await call("live_publish_widget", {
         community_handle: "acme",
         roomId,
-        statement: "Quoted line",
-        speakerUserId: "spoofed_user",
+        widget: {
+          type: "soundbite",
+          statement: "Quoted line",
+          speakerUserId: "spoofed_user",
+        },
       })
     ).isError,
     true,
@@ -733,11 +742,14 @@ test("blocks slash/bang chat commands, untrusted attachment URLs, bad base64, an
   // Duplicate poll options
   assert.equal(
     (
-      await call("live_create_poll", {
+      await call("live_publish_widget", {
         community_handle: "acme",
         roomId,
-        question: "Pick one",
-        options: ["Yes", "yes"],
+        widget: {
+          type: "poll",
+          question: "Pick one",
+          options: ["Yes", "yes"],
+        },
       })
     ).isError,
     true,
@@ -1037,11 +1049,23 @@ test("Streamable HTTP hosted handler serves live controller tools with OAuth sco
       assert.ok(init.headers instanceof Headers);
       if (init.method === "GET") return Response.json(baseState);
       const body = JSON.parse(init.body);
+      const result =
+        body.operation === "publish_widget"
+          ? {
+              type: body.arguments.type,
+              widgetId: "wid_hosted_1",
+              view: body.arguments.view,
+              leagueCode: body.arguments.leagueCode,
+              title: body.arguments.title,
+              component: "featured",
+              highlightUntil: "2026-12-27T18:10:00Z",
+            }
+          : { ok: true };
       return Response.json({
         roomId: body.roomId,
         communityHandle: "acme",
         operation: body.operation,
-        result: { ok: true },
+        result,
       });
     },
   });
@@ -1057,7 +1081,7 @@ test("Streamable HTTP hosted handler serves live controller tools with OAuth sco
     }),
   );
   const readTools = (await readClient.listTools()).tools;
-  assert.equal(readTools.length, 43);
+  assert.equal(readTools.length, 39);
   assert.ok(!(await readClient.callTool({ name: "live_get_controller", arguments: { community_handle: "acme" } })).isError);
   assert.equal(
     (
@@ -1079,7 +1103,7 @@ test("Streamable HTTP hosted handler serves live controller tools with OAuth sco
       fetch: (url, init) => handle(new Request(url, init)),
     }),
   );
-  assert.equal((await fullClient.listTools()).tools.length, 108);
+  assert.equal((await fullClient.listTools()).tools.length, 101);
   const invited = await fullClient.callTool({
     name: "live_invite_to_stage",
     arguments: {
@@ -1114,50 +1138,61 @@ test("Streamable HTTP hosted handler serves live controller tools with OAuth sco
   assert.ok(!ticketsAndSelected.isError);
   assert.deepEqual(ticketsAndSelected.structuredContent.result, { ok: true });
 
-  // Streamable HTTP transport accepts canonical game & team_stats (array) sports cards
+  // Streamable HTTP transport accepts canonical sports_stat widgets via live_publish_widget
   const hostedSports = await fullClient.callTool({
-    name: "live_publish_sports_card",
+    name: "live_publish_widget",
     arguments: {
       community_handle: "acme",
       roomId,
-      view: "team_stats",
-      leagueCode: "NBA",
-      leagueName: "NBA",
-      subjectId: "team_bos",
-      headline: { subject: "BOS", value: "109-104", context: "Final" },
-      title: "Team shooting",
-      scope: "Regular Season",
-      entities: [
-        { id: "team_nyk", kind: "team", code: "NYK", name: "New York" },
-        { id: "team_bos", kind: "team", code: "BOS", name: "Boston" },
-      ],
-      game: {
-        status: "Final",
-        periodLabels: ["1", "2", "3", "4"],
-        away: { teamId: "team_nyk", score: "104", periods: ["25", "27", "26", "26"] },
-        home: { teamId: "team_bos", score: "109", periods: ["28", "24", "29", "28"] },
-        winnerId: "team_bos",
-      },
-      teamStats: [
-        {
-          title: "Shooting",
-          rows: [
-            {
-              label: "3P%",
-              away: "31%",
-              home: "41%",
-              awayWeight: 31,
-              homeWeight: 41,
-              lead: "home",
-              role: "hero",
-            },
-          ],
+      widget: {
+        type: "sports_stat",
+        view: "team_stats",
+        leagueCode: "NBA",
+        leagueName: "NBA",
+        subjectId: "team_bos",
+        headline: { subject: "BOS", value: "109-104", context: "Final" },
+        title: "Team shooting",
+        scope: "Regular Season",
+        entities: [
+          { id: "team_nyk", kind: "team", code: "NYK", name: "New York" },
+          { id: "team_bos", kind: "team", code: "BOS", name: "Boston" },
+        ],
+        game: {
+          status: "Final",
+          periodLabels: ["1", "2", "3", "4"],
+          away: { teamId: "team_nyk", score: "104", periods: ["25", "27", "26", "26"] },
+          home: { teamId: "team_bos", score: "109", periods: ["28", "24", "29", "28"] },
+          winnerId: "team_bos",
         },
-      ],
+        teamStats: [
+          {
+            title: "Shooting",
+            rows: [
+              {
+                label: "3P%",
+                away: "31%",
+                home: "41%",
+                awayWeight: 31,
+                homeWeight: 41,
+                lead: "home",
+                role: "hero",
+              },
+            ],
+          },
+        ],
+      },
     },
   });
   assert.ok(!hostedSports.isError);
-  assert.deepEqual(hostedSports.structuredContent.result, { ok: true });
+  assert.deepEqual(hostedSports.structuredContent.result, {
+    type: "sports_stat",
+    widgetId: "wid_hosted_1",
+    view: "team_stats",
+    leagueCode: "NBA",
+    title: "Team shooting",
+    component: "featured",
+    highlightUntil: "2026-12-27T18:10:00Z",
+  });
 });
 
 test("every allowlisted live controller operation maps cleanly to POST /v1/communities/{handle}/controller", async (t) => {
@@ -1219,53 +1254,24 @@ test("every allowlisted live controller operation maps cleanly to POST /v1/commu
     unpin_message: { messageId: "m1" },
     feature_message: { messageId: "m1", durationSeconds: 15 },
     unfeature_message: { messageId: "m1" },
-    list_widgets: { limit: 10, widgetTypes: ["poll", "showcase"] },
+    list_widgets: {
+      limit: 10,
+      widgetTypes: ["poll", "showcase"],
+      includeHistory: true,
+      lookbackMinutes: 120,
+    },
+    publish_widget: {
+      widget: { type: "poll", question: "Topic?", options: ["A", "B"] },
+    },
     pin_widget: { widgetId: "w1" },
     unpin_widget: { widgetId: "w1" },
     dismiss_widget: { widgetId: "w1" },
     set_widget_expiry: { widgetId: "w1", durationSeconds: 30 },
-    list_polls: { lookbackMinutes: 60, limit: 10 },
     generate_poll: {},
-    create_poll: { question: "Topic?", options: ["A", "B"] },
     reopen_poll: { widgetId: "w1", durationSeconds: 30 },
-    list_fact_checks: { limit: 10 },
     fact_check: { statement: "Water boils at 100C at sea level." },
-    list_soundbites: { limit: 10 },
-    create_soundbite: { statement: "Ship fast, verify everything." },
-    list_sports_widgets: { limit: 10 },
-    publish_sports_card: {
-      view: "game",
-      leagueCode: "NBA",
-      leagueName: "NBA",
-      subjectId: "team_bos",
-      headline: { subject: "Boston", value: "109-104", context: "Final" },
-      title: "QA Sports Card",
-      scope: "Regular Season",
-      entities: [
-        { id: "team_nyk", kind: "team", code: "NYK", name: "New York" },
-        { id: "team_bos", kind: "team", code: "BOS", name: "Boston" },
-      ],
-      game: {
-        status: "Final",
-        periodLabels: ["1", "2", "3", "4"],
-        away: {
-          teamId: "team_nyk",
-          score: "104",
-          periods: ["25", "27", "26", "26"],
-        },
-        home: {
-          teamId: "team_bos",
-          score: "109",
-          periods: ["28", "24", "29", "28"],
-        },
-        winnerId: "team_bos",
-      },
-      placement: "compact",
-      durationSeconds: 60,
-    },
     get_showcase: { limit: 10 },
     get_showcase_product: { promotionId: "promo_1", discountId: "123" },
-    push_showcase: { promotionId: "promo_1", durationSeconds: 30 },
     activate_showcase_item: { promotionId: "promo_1" },
     deactivate_showcase_item: { promotionId: "promo_1" },
     list_qna: { sort: "hearts", limit: 10 },
@@ -1304,11 +1310,17 @@ test("every allowlisted live controller operation maps cleanly to POST /v1/commu
   const { call, calls } = await connect(t, {
     respond: async (req) => {
       const body = await req.json();
+      let result = { ok: true };
+      if (body.operation === "list_widgets") {
+        result = { widgets: [], pinnedWidgetId: null };
+      } else if (body.operation === "publish_widget") {
+        result = { type: body.arguments.type, widgetId: "w_pub_1" };
+      }
       return Response.json({
         roomId: body.roomId,
         communityHandle: "acme",
         operation: body.operation,
-        result: { ok: true },
+        result,
       });
     },
   });
@@ -1328,16 +1340,18 @@ test("every allowlisted live controller operation maps cleanly to POST /v1/commu
       "https://api.tapin.io/v1/communities/acme/controller",
       spec.toolName,
     );
+    const expectedWireArgs =
+      spec.operation === "publish_widget" ? opArgs.widget : opArgs;
     assert.deepEqual(await req.json(), {
       roomId,
       operation: spec.operation,
-      arguments: opArgs,
+      arguments: expectedWireArgs,
     });
   }
   assert.equal(calls.length, 0);
 });
 
-test("publish_sports_card validates all 4 canonical views (game, player_game, standings, team_stats) end-to-end", async (t) => {
+test("live_publish_widget validates all 4 sports_stat views (game, player_game, standings, team_stats) end-to-end", async (t) => {
   const { call, calls } = await connect(t, {
     respond: async (req) => {
       const body = await req.json();
@@ -1346,7 +1360,15 @@ test("publish_sports_card validates all 4 canonical views (game, player_game, st
         roomId: body.roomId,
         communityHandle: "acme",
         operation: body.operation,
-        result: { widgetId: "sports-" + body.arguments.view, view: body.arguments.view },
+        result: {
+          type: body.arguments.type,
+          widgetId: "sports-" + body.arguments.view,
+          view: body.arguments.view,
+          leagueCode: body.arguments.leagueCode,
+          title: body.arguments.title,
+          component: body.arguments.placement ?? "compact",
+          highlightUntil: "2026-12-27T18:10:00Z",
+        },
       });
     },
   });
@@ -1474,18 +1496,22 @@ test("publish_sports_card validates all 4 canonical views (game, player_game, st
   ];
 
   for (const card of validCards) {
-    const res = await call("live_publish_sports_card", {
+    const wireWidget = { type: "sports_stat", ...card };
+    const res = await call("live_publish_widget", {
       community_handle: "acme",
       roomId,
-      ...card,
+      widget: wireWidget,
     });
     assert.ok(!res.isError, card.view + " failed: " + JSON.stringify(res));
     const req = calls.pop();
     assert.deepEqual(await req.json(), {
       roomId,
-      operation: "publish_sports_card",
-      arguments: card,
+      operation: "publish_widget",
+      arguments: wireWidget,
     });
+    assert.equal(res.structuredContent.result.type, "sports_stat");
+    assert.equal(res.structuredContent.result.widgetId, "sports-" + card.view);
+    assert.equal(res.structuredContent.result.view, card.view);
   }
   assert.equal(calls.length, 0);
 });
@@ -1530,7 +1556,7 @@ test("blocks path/query/fragment traversal IDs across widgets, showcase, RTMP, p
       ["live_set_widget_expiry", { widgetId: badId, durationSeconds: 30 }],
       ["live_reopen_poll", { widgetId: badId, durationSeconds: 30 }],
       ["live_get_showcase_product", { promotionId: badId }],
-      ["live_push_showcase", { promotionId: badId }],
+      ["live_publish_widget", { widget: { type: "showcase", promotionId: badId } }],
       ["live_activate_showcase_item", { promotionId: badId }],
       ["live_deactivate_showcase_item", { promotionId: badId }],
       ["live_start_rtmp", { rtmpSettingId: badId }],
@@ -1801,8 +1827,8 @@ test("MCP tools/list exposes accurate mic-offer and conditional thread-reply gui
   const { client } = await connect(t, { access: "full" });
   const { tools } = await client.listTools();
   const byName = new Map(tools.map((tool) => [tool.name, tool]));
-  assert.equal(tools.length, 108);
-  assert.equal(tools.filter((tool) => tool.name.startsWith("live_")).length, 78);
+  assert.equal(tools.length, 101);
+  assert.equal(tools.filter((tool) => tool.name.startsWith("live_")).length, 71);
 
   const invite = byName.get("live_invite_to_stage");
   assert.ok(invite, "live_invite_to_stage tool must remain present");
@@ -1843,12 +1869,12 @@ test("MCP tools/list exposes accurate mic-offer and conditional thread-reply gui
   const getThreadProps = getThread.inputSchema?.properties ?? {};
   assert.match(getThreadProps.parentId?.description ?? "", /conditional thread replies/i);
 
-  // Read-only grant stays at 43 tools (26 live read), exposing conditional thread reader while hiding writes.
+  // Read-only grant stays at 39 tools (22 live read), exposing conditional thread reader while hiding writes.
   const { client: roClient } = await connect(t, { access: "read-only" });
   const { tools: roTools } = await roClient.listTools();
   const roByName = new Map(roTools.map((tool) => [tool.name, tool]));
-  assert.equal(roTools.length, 43);
-  assert.equal(roTools.filter((tool) => tool.name.startsWith("live_")).length, 26);
+  assert.equal(roTools.length, 39);
+  assert.equal(roTools.filter((tool) => tool.name.startsWith("live_")).length, 22);
   assert.match(roByName.get("live_get_thread_replies")?.description ?? "", /Conditional/i);
   assert.equal(roByName.has("live_invite_to_stage"), false);
 });
@@ -2135,6 +2161,652 @@ test("rejects leaked provider IDs, SID, channelId, legacy roster id, and non-UUI
       res.isError,
       true,
       "POST must reject non-canonical userId payload " + JSON.stringify(badResult),
+    );
+  }
+});
+
+test("live_publish_widget and live_list_widgets expose discriminated MCP schemas, unwrap wire payloads, enforce flat typed outputs, and drop retired widget tools", async (t) => {
+  let respondImpl = async (req) => {
+    const body = await req.json();
+    if (body.operation === "list_widgets") {
+      return Response.json({
+        roomId: body.roomId,
+        communityHandle: "acme",
+        operation: "list_widgets",
+        result: {
+          pinnedWidgetId: "wid_poll_1",
+          supportedWidgetTypes: [
+            "poll",
+            "fact_check",
+            "soundbite",
+            "namedrop",
+            "showcase",
+            "sports_stat",
+            "prediction",
+            "qna_stage",
+            "qna_panel_update",
+            "featured_message",
+            "qna_list",
+            "notification",
+            "composed",
+          ],
+          widgets: [
+            {
+              type: "poll",
+              widgetId: "wid_poll_1",
+              interactionName: "poll",
+              components: ["stage"],
+              isPinned: true,
+              isActive: true,
+              isDismissed: false,
+              createdAt: "2026-12-27T18:05:00Z",
+              highlightUntil: "2026-12-27T18:07:00Z",
+              priority: 1,
+              pollId: "poll_1",
+              question: "Best language?",
+              options: ["TypeScript", "Python"],
+              pollClosesAt: "2026-12-27T18:06:45Z",
+              votes: { TypeScript: 12, Python: 9 },
+              isAutomatic: false,
+            },
+            {
+              type: "fact_check",
+              widgetId: null,
+              isPinned: false,
+              isActive: false,
+              isDismissed: false,
+              createdAt: "2026-12-27T17:50:00Z",
+              soundbiteId: "sb_1",
+              statement: "Water boils at 100C at sea level.",
+              status: "completed",
+              rating: "true",
+              supportScore: 0.99,
+              sentenceSummary: "True at standard atmospheric pressure.",
+              paragraphSummary:
+                "At 1 atm, pure water boils at 100 degrees Celsius.",
+              requested: true,
+              timestamp: "2026-12-27T17:50:00Z",
+            },
+          ],
+        },
+      });
+    }
+    if (body.operation === "publish_widget") {
+      const a = body.arguments;
+      if (a.type === "poll") {
+        return Response.json({
+          roomId: body.roomId,
+          communityHandle: "acme",
+          operation: "publish_widget",
+          result: {
+            type: "poll",
+            widgetId: "wid_poll_2",
+            question: a.question,
+            options: a.options,
+            pollClosesAt: "2026-12-27T18:10:45Z",
+            highlightUntil: "2026-12-27T18:11:00Z",
+          },
+        });
+      }
+      if (a.type === "soundbite") {
+        return Response.json({
+          roomId: body.roomId,
+          communityHandle: "acme",
+          operation: "publish_widget",
+          result: {
+            type: "soundbite",
+            widgetId: "wid_sb_1",
+            statement: a.statement,
+            highlightUntil: "2026-12-27T18:11:00Z",
+          },
+        });
+      }
+      if (a.type === "showcase") {
+        return Response.json({
+          roomId: body.roomId,
+          communityHandle: "acme",
+          operation: "publish_widget",
+          result: {
+            type: "showcase",
+            widgetId: "wid_sc_1",
+            promotionId: a.promotionId,
+            title: "Creator Hoodie",
+            displayDurationSeconds: a.durationSeconds ?? 45,
+            isPinned: false,
+            discount: null,
+            discountVariantIds: [],
+          },
+        });
+      }
+      if (a.type === "sports_stat") {
+        return Response.json({
+          roomId: body.roomId,
+          communityHandle: "acme",
+          operation: "publish_widget",
+          result: {
+            type: "sports_stat",
+            widgetId: "wid_sp_1",
+            view: a.view,
+            leagueCode: a.leagueCode,
+            title: a.title,
+            component: a.placement ?? "compact",
+            highlightUntil: "2026-12-27T18:11:00Z",
+          },
+        });
+      }
+    }
+    return Response.json({
+      roomId: body.roomId,
+      communityHandle: "acme",
+      operation: body.operation,
+      result: { ok: true },
+    });
+  };
+
+  const { client, call, calls } = await connect(t, {
+    respond: (req) => respondImpl(req),
+  });
+
+  // 1. Inspect tools/list: retired widget tools are absent (no aliases), kept tools remain,
+  // and live_publish_widget / live_list_widgets expose exact MCP JSON Schemas.
+  const { tools } = await client.listTools();
+  const byName = new Map(tools.map((tool) => [tool.name, tool]));
+
+  const removedTools = [
+    "live_list_polls",
+    "live_list_fact_checks",
+    "live_list_soundbites",
+    "live_list_sports_widgets",
+    "live_create_poll",
+    "live_create_soundbite",
+    "live_publish_sports_card",
+    "live_push_showcase",
+  ];
+  for (const retired of removedTools) {
+    assert.equal(byName.has(retired), false, retired + " must be removed");
+    const callRes = await call(retired, {
+      community_handle: "acme",
+      roomId,
+    });
+    assert.equal(callRes.isError, true, retired + " must fail on tools/call");
+  }
+  assert.equal(calls.length, 0);
+
+  for (const kept of [
+    "live_list_widgets",
+    "live_publish_widget",
+    "live_pin_widget",
+    "live_unpin_widget",
+    "live_dismiss_widget",
+    "live_set_widget_expiry",
+    "live_generate_poll",
+    "live_reopen_poll",
+    "live_fact_check",
+    "live_get_showcase",
+    "live_get_showcase_product",
+    "live_activate_showcase_item",
+    "live_deactivate_showcase_item",
+  ]) {
+    assert.ok(byName.has(kept), kept + " must remain present");
+  }
+
+  // live_publish_widget schema is a strict top-level object with discriminated widget.oneOf
+  const publishTool = byName.get("live_publish_widget");
+  assert.equal(publishTool.annotations.readOnlyHint, false);
+  assert.equal(publishTool.annotations.destructiveHint, false);
+  assert.equal(publishTool.inputSchema.type, "object");
+  assert.equal(publishTool.inputSchema.additionalProperties, false);
+  assert.deepEqual(publishTool.inputSchema.required, [
+    "community_handle",
+    "roomId",
+    "widget",
+  ]);
+  const widgetBranches = publishTool.inputSchema.properties.widget.oneOf;
+  assert.ok(Array.isArray(widgetBranches), "widget must expose oneOf branches");
+  assert.equal(widgetBranches.length, 4);
+
+  const branchByType = new Map(
+    widgetBranches.map((branch) => [branch.properties.type.const, branch]),
+  );
+  assert.deepEqual(
+    [...branchByType.keys()].sort(),
+    ["poll", "showcase", "soundbite", "sports_stat"],
+  );
+  for (const [kind, branch] of branchByType) {
+    assert.equal(branch.type, "object", kind + " branch must be object");
+    assert.equal(
+      branch.additionalProperties,
+      false,
+      kind + " branch must reject extra fields",
+    );
+    assert.ok(
+      typeof branch.description === "string" && branch.description.length > 0,
+      kind + " branch must preserve description",
+    );
+  }
+  assert.deepEqual(branchByType.get("poll").required, [
+    "type",
+    "question",
+    "options",
+  ]);
+  assert.deepEqual(branchByType.get("soundbite").required, [
+    "type",
+    "statement",
+  ]);
+  assert.deepEqual(branchByType.get("showcase").required, [
+    "type",
+    "promotionId",
+  ]);
+  assert.deepEqual(branchByType.get("sports_stat").required, [
+    "type",
+    "view",
+    "leagueCode",
+    "leagueName",
+    "subjectId",
+    "headline",
+    "title",
+    "scope",
+    "entities",
+  ]);
+
+  // live_list_widgets exposes history params with integer bounds 1..1440
+  const listWidgetsTool = byName.get("live_list_widgets");
+  assert.equal(listWidgetsTool.annotations.readOnlyHint, true);
+  assert.equal(listWidgetsTool.inputSchema.type, "object");
+  assert.equal(listWidgetsTool.inputSchema.additionalProperties, false);
+  const listProps = listWidgetsTool.inputSchema.properties;
+  assert.equal(listProps.includeHistory.type, "boolean");
+  assert.equal(listProps.lookbackMinutes.type, "integer");
+  assert.equal(listProps.lookbackMinutes.minimum, 1);
+  assert.equal(listProps.lookbackMinutes.maximum, 1440);
+  assert.equal(listProps.includeExpired.type, "boolean");
+  assert.equal(listProps.includeDismissed.type, "boolean");
+  assert.equal(listProps.limit.type, "integer");
+  assert.equal(listProps.widgetTypes.type, "array");
+
+  // 2. Real MCP calls to live_publish_widget for all 4 widget types unwrap widget onto flat wire payload
+  const sampleSports = {
+    type: "sports_stat",
+    view: "standings",
+    leagueCode: "NBA",
+    leagueName: "NBA",
+    subjectId: "team_bos",
+    headline: { subject: "BOS", value: "1st East" },
+    title: "Eastern Conference",
+    scope: "Regular Season",
+    entities: [
+      { id: "team_bos", kind: "team", code: "BOS", name: "Boston" },
+      { id: "team_nyk", kind: "team", code: "NYK", name: "New York" },
+    ],
+    tables: [
+      {
+        title: "Atlantic",
+        columns: ["W", "L"],
+        rows: [{ entityId: "team_bos", values: ["24", "7"] }],
+      },
+    ],
+    placement: "compact",
+    durationSeconds: 45,
+  };
+  const validWidgets = [
+    {
+      widget: {
+        type: "poll",
+        question: "Q?",
+        options: ["A", "B"],
+        durationSeconds: 60,
+      },
+      expectedResult: {
+        type: "poll",
+        widgetId: "wid_poll_2",
+        question: "Q?",
+        options: ["A", "B"],
+        pollClosesAt: "2026-12-27T18:10:45Z",
+        highlightUntil: "2026-12-27T18:11:00Z",
+      },
+    },
+    {
+      widget: {
+        type: "soundbite",
+        statement: "Ship clean contracts.",
+        rationale: "Key takeaway",
+        durationSeconds: 30,
+      },
+      expectedResult: {
+        type: "soundbite",
+        widgetId: "wid_sb_1",
+        statement: "Ship clean contracts.",
+        highlightUntil: "2026-12-27T18:11:00Z",
+      },
+    },
+    {
+      widget: {
+        type: "showcase",
+        promotionId: "promo_42",
+        discountId: "99",
+        durationSeconds: 60,
+        triggerMessage: "Drop now!",
+      },
+      expectedResult: {
+        type: "showcase",
+        widgetId: "wid_sc_1",
+        promotionId: "promo_42",
+        title: "Creator Hoodie",
+        displayDurationSeconds: 60,
+        isPinned: false,
+        discount: null,
+        discountVariantIds: [],
+      },
+    },
+    {
+      widget: sampleSports,
+      expectedResult: {
+        type: "sports_stat",
+        widgetId: "wid_sp_1",
+        view: "standings",
+        leagueCode: "NBA",
+        title: "Eastern Conference",
+        component: "compact",
+        highlightUntil: "2026-12-27T18:11:00Z",
+      },
+    },
+  ];
+
+  for (const { widget, expectedResult } of validWidgets) {
+    const res = await call("live_publish_widget", {
+      community_handle: "acme",
+      roomId,
+      widget,
+    });
+    assert.ok(!res.isError, widget.type + " failed: " + JSON.stringify(res));
+    const req = calls.pop();
+    assert.deepEqual(await req.json(), {
+      roomId,
+      operation: "publish_widget",
+      arguments: widget,
+    });
+    assert.deepEqual(res.structuredContent.result, expectedResult);
+  }
+  assert.equal(calls.length, 0);
+
+  // 3. Injected liveController SDK adapter receives unwrapped flat args on publish_widget
+  const sdkPublishCalls = [];
+  const { call: sdkCall } = await connect(t, {
+    options: {
+      controllerOperations: ["publish_widget"],
+      liveController: ({ communityHandle, roomId: boundRoom }) => ({
+        communityHandle,
+        getBoundRoomId: () => boundRoom ?? null,
+        async getState() {
+          return baseState;
+        },
+        async execute(operation, args) {
+          sdkPublishCalls.push([operation, args]);
+          return {
+            roomId: boundRoom,
+            communityHandle,
+            operation,
+            result: {
+              type: args.type,
+              widgetId: "wid_sdk_1",
+              question: args.question,
+              options: args.options,
+            },
+          };
+        },
+      }),
+    },
+  });
+  const sdkPubRes = await sdkCall("live_publish_widget", {
+    community_handle: "acme",
+    roomId,
+    widget: { type: "poll", question: "SDK?", options: ["Yes", "No"] },
+  });
+  assert.ok(!sdkPubRes.isError, JSON.stringify(sdkPubRes));
+  assert.deepEqual(sdkPublishCalls, [
+    [
+      "publish_widget",
+      { type: "poll", question: "SDK?", options: ["Yes", "No"] },
+    ],
+  ]);
+
+  // 4. Reject mismatched fields, unnested flat args, invalid discriminator, and out-of-bounds values with 0 fetches
+  const badPublishInputs = [
+    // Missing widget wrapper / flat top-level fields
+    { community_handle: "acme", roomId },
+    {
+      community_handle: "acme",
+      roomId,
+      type: "poll",
+      question: "Q?",
+      options: ["A", "B"],
+    },
+    // Missing or invalid widget.type
+    {
+      community_handle: "acme",
+      roomId,
+      widget: { question: "Q?", options: ["A", "B"] },
+    },
+    {
+      community_handle: "acme",
+      roomId,
+      widget: { type: "fact_check", statement: "Claim" },
+    },
+    // Cross-variant mismatched fields
+    {
+      community_handle: "acme",
+      roomId,
+      widget: {
+        type: "poll",
+        question: "Q?",
+        options: ["A", "B"],
+        statement: "mismatched",
+      },
+    },
+    {
+      community_handle: "acme",
+      roomId,
+      widget: {
+        type: "poll",
+        question: "Q?",
+        options: ["A", "B"],
+        promotionId: "promo_1",
+      },
+    },
+    {
+      community_handle: "acme",
+      roomId,
+      widget: {
+        type: "soundbite",
+        statement: "Quote",
+        question: "mismatched",
+      },
+    },
+    {
+      community_handle: "acme",
+      roomId,
+      widget: {
+        type: "showcase",
+        promotionId: "promo_1",
+        options: ["A", "B"],
+      },
+    },
+    {
+      community_handle: "acme",
+      roomId,
+      widget: {
+        ...sampleSports,
+        question: "mismatched",
+      },
+    },
+    // Per-variant validation bounds preserved
+    {
+      community_handle: "acme",
+      roomId,
+      widget: {
+        type: "poll",
+        question: "Q?",
+        options: ["A", "B"],
+        durationSeconds: 15,
+      },
+    },
+    {
+      community_handle: "acme",
+      roomId,
+      widget: {
+        type: "poll",
+        question: "Q?",
+        options: ["Only one"],
+      },
+    },
+    {
+      community_handle: "acme",
+      roomId,
+      widget: {
+        type: "soundbite",
+        statement: "Quote",
+        durationSeconds: 301,
+      },
+    },
+    {
+      community_handle: "acme",
+      roomId,
+      widget: {
+        type: "showcase",
+        promotionId: "promo_1",
+        discountId: "not-numeric",
+      },
+    },
+  ];
+  for (const badInput of badPublishInputs) {
+    const res = await call("live_publish_widget", badInput);
+    assert.equal(
+      res.isError,
+      true,
+      "Expected live_publish_widget rejection for: " + JSON.stringify(badInput),
+    );
+  }
+  assert.equal(calls.length, 0);
+
+  // 5. live_list_widgets with history filters and flat typed results (including widgetId: null)
+  const listRes = await call("live_list_widgets", {
+    community_handle: "acme",
+    roomId,
+    widgetTypes: ["poll", "fact_check"],
+    includeExpired: true,
+    includeDismissed: false,
+    includeHistory: true,
+    lookbackMinutes: 180,
+    limit: 25,
+  });
+  assert.ok(!listRes.isError, JSON.stringify(listRes));
+  assert.deepEqual(await calls.pop().json(), {
+    roomId,
+    operation: "list_widgets",
+    arguments: {
+      widgetTypes: ["poll", "fact_check"],
+      includeExpired: true,
+      includeDismissed: false,
+      includeHistory: true,
+      lookbackMinutes: 180,
+      limit: 25,
+    },
+  });
+  const listedWidgets = listRes.structuredContent.result.widgets;
+  assert.equal(listedWidgets.length, 2);
+  assert.equal(listedWidgets[0].type, "poll");
+  assert.equal(listedWidgets[0].widgetId, "wid_poll_1");
+  assert.equal(listedWidgets[0].question, "Best language?");
+  assert.equal("widgetType" in listedWidgets[0], false);
+  assert.equal("summary" in listedWidgets[0], false);
+  assert.equal(listedWidgets[1].type, "fact_check");
+  assert.equal(listedWidgets[1].widgetId, null);
+  assert.equal(
+    listedWidgets[1].sentenceSummary,
+    "True at standard atmospheric pressure.",
+  );
+
+  // Reject invalid list_widgets history args before fetch
+  for (const badListArgs of [
+    { lookbackMinutes: 0 },
+    { lookbackMinutes: 1441 },
+    { lookbackMinutes: 12.5 },
+    { includeHistory: "yes" },
+  ]) {
+    const res = await call("live_list_widgets", {
+      community_handle: "acme",
+      roomId,
+      ...badListArgs,
+    });
+    assert.equal(
+      res.isError,
+      true,
+      "Expected live_list_widgets rejection for: " + JSON.stringify(badListArgs),
+    );
+  }
+  assert.equal(calls.length, 0);
+
+  // 6. Fail closed on legacy widgetType / summary or invalid type / widgetId in responses
+  for (const badListResult of [
+    { widgets: [{ widgetType: "poll", widgetId: "w1", question: "Q?" }] },
+    {
+      widgets: [
+        { type: "poll", widgetId: "w1", summary: { question: "Q?" } },
+      ],
+    },
+    { widgets: [{ type: "unknown_type", widgetId: "w1" }] },
+    { widgets: [{ type: "poll", widgetId: "" }] },
+    { widgets: [{ type: "poll", widgetId: 123 }] },
+    { ok: true },
+  ]) {
+    respondImpl = async (req) => {
+      const body = await req.json();
+      return Response.json({
+        roomId: body.roomId,
+        communityHandle: "acme",
+        operation: "list_widgets",
+        result: badListResult,
+      });
+    };
+    const res = await call("live_list_widgets", {
+      community_handle: "acme",
+      roomId,
+    });
+    assert.equal(
+      res.isError,
+      true,
+      "list_widgets must reject invalid response: " +
+        JSON.stringify(badListResult),
+    );
+  }
+
+  for (const badPublishResult of [
+    { widgetId: "w1", question: "Q?" },
+    { type: "showcase", widgetId: "w1", promotionId: "p1" },
+    { type: "poll", widgetId: "" },
+    { type: "poll", widgetId: null },
+    { type: "poll", widgetId: "w1", widgetType: "poll" },
+    { type: "poll", widgetId: "w1", summary: { question: "Q?" } },
+  ]) {
+    respondImpl = async (req) => {
+      const body = await req.json();
+      return Response.json({
+        roomId: body.roomId,
+        communityHandle: "acme",
+        operation: "publish_widget",
+        result: badPublishResult,
+      });
+    };
+    const res = await call("live_publish_widget", {
+      community_handle: "acme",
+      roomId,
+      widget: { type: "poll", question: "Q?", options: ["A", "B"] },
+    });
+    assert.equal(
+      res.isError,
+      true,
+      "publish_widget must reject invalid response: " +
+        JSON.stringify(badPublishResult),
     );
   }
 });
