@@ -16,7 +16,7 @@ import {
   controllerStateInputSchema,
   isControllerOperationName,
   roomIdSchema,
-  userIdSchema,
+  canonicalUuidPattern,
   zodToMcpInputSchema,
   type ControllerOperationName,
   type ControllerOperationSpec,
@@ -202,7 +202,7 @@ function normalizeResponseKey(key: string): string {
 function isValidNullableUserId(value: unknown): boolean {
   return (
     value === null ||
-    (typeof value === "string" && userIdSchema.safeParse(value).success)
+    (typeof value === "string" && canonicalUuidPattern.test(value))
   );
 }
 
@@ -235,11 +235,11 @@ function assertPublicControllerPayload(root: unknown): void {
           "TapIn controller response contained a non-canonical or provider userId.",
         );
       }
-      if (normalized === "mentioneduserids" && Array.isArray(nested)) {
+      if ((normalized === "mentioneduserids" || normalized === "hostheartuserids") && Array.isArray(nested)) {
         for (const entry of nested) {
-          if (typeof entry !== "string" || !userIdSchema.safeParse(entry).success) {
+          if (typeof entry !== "string" || !canonicalUuidPattern.test(entry)) {
             throw new ControllerProtocolError(
-              "TapIn controller response contained a non-canonical mentionedUserIds entry.",
+              `TapIn controller response contained a non-canonical ${key} entry.`,
             );
           }
         }
@@ -248,11 +248,10 @@ function assertPublicControllerPayload(root: unknown): void {
         for (const participant of nested) {
           if (
             !isPlainRecord(participant) ||
-            !Object.hasOwn(participant, "userId") ||
+            !Object.hasOwn(participant, "userId") || participant.userId === undefined ||
             Object.keys(participant).some(
               (field) => normalizeResponseKey(field) === "id",
-            ) ||
-            !isValidNullableUserId(participant.userId)
+            )
           ) {
             throw new ControllerProtocolError(
               "TapIn controller roster participant must expose canonical nullable userId without legacy id.",

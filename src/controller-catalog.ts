@@ -35,7 +35,7 @@ function safePathIdSchema(maxLength: number, label: string) {
     );
 }
 
-const canonicalUuidPattern =
+export const canonicalUuidPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 // ONE public user identifier across all live controller tools: canonical lowercase
