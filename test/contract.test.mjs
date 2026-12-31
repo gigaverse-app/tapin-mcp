@@ -58,6 +58,7 @@ const scheduled = {
   endTime: "2027-01-01T13:00:00Z",
   timezone: "UTC",
 };
+const community = "0197f3c2-5a1b-7c3d-8e4f-0123456789ab";
 const picture = { picture: "iVBORw0KGgo=" };
 const examples = {
   create_scheduled_event: scheduled,
@@ -67,7 +68,7 @@ const examples = {
   choose_event_thumbnail: { thumbnailId: "choice" },
   upload_event_thumbnail: picture,
   set_scheduled_event_cover: picture,
-  create_short_link: { type: "communityProfile", communityHandle: "owner" },
+  create_short_link: { type: "communityProfile", communityId: community },
 };
 test("every approved operation maps to one upstream request with the documented verb and body", async (t) => {
   const requests = [];
@@ -77,8 +78,9 @@ test("every approved operation maps to one upstream request with the documented 
       fetch: async (url, init) => {
         requests.push(new Request(url, init));
         const path = url.pathname
-          .replace("/owner/", "/{community_handle}/")
+          .replace(`/${community}/`, "/{community_id}/")
           .replace("/sample", "/{event_id}")
+          .replace("/planned", "/{scheduled_event_id}")
           .replace("/image", "/{thumbnail_id}");
         const responses = spec.paths[path][init.method.toLowerCase()].responses;
         if (responses["204"]) return new Response(null, { status: 204 });
@@ -96,8 +98,9 @@ test("every approved operation maps to one upstream request with the documented 
     await server.close();
   });
   const values = {
-    community_handle: "owner",
+    community_id: community,
     event_id: "sample",
+    scheduled_event_id: "planned",
     thumbnail_id: "image",
   };
   // Skip client-side output validation here. The fixture inspects the request boundary.

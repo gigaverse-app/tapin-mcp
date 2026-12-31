@@ -131,12 +131,14 @@ tapin-mcp login ──► ephemeral RSA-2048 keypair on 127.0.0.1
 
 Every tool maps 1-to-1 to an explicitly approved operation in [`mcp-config.yaml`](mcp-config.yaml) and is validated against [`openapi.json`](openapi.json) at build time. Unlisted API routes are never exposed.
 
+Tools take permanent IDs, never names: `community_id` from `list_communities`, `event_id` from `list_events` and `scheduled_event_id` from `list_scheduled_events`. Results show the current handle beside the ID, because a community or a person can change it.
+
 <details open>
 <summary><strong>Communities &amp; Members (2 read-only tools)</strong></summary>
 
 | Tool | Access | Description |
 | :--- | :---: | :--- |
-| `list_communities` | Read | Find the community handles available to this connection |
+| `list_communities` | Read | List the available communities, with their IDs and handles |
 | `list_members` | Read | List members belonging to a community |
 
 </details>
@@ -146,7 +148,7 @@ Every tool maps 1-to-1 to an explicitly approved operation in [`mcp-config.yaml`
 
 | Tool | Access | Description |
 | :--- | :---: | :--- |
-| `list_events` | Read | Find past events by community handle |
+| `list_events` | Read | Find past events in a community |
 | `get_event` | Read | Get metadata, timing, status, and summary details for a past event |
 | `get_event_recap` | Read | Get the AI-generated recap, key moments, and takeaways |
 | `list_event_chapters` | Read | List timestamped topic chapters generated for an event |
