@@ -16,11 +16,27 @@ const { version, mcpName, name, description } = JSON.parse(
 );
 const ajv = new Ajv({
   strict: false,
+  discriminator: true,
   ownProperties: true,
   code: { source: true },
 });
 addFormats(ajv);
 const routes = new Set();
+// The API names operations in its descriptions. Assistants only know the tool names.
+const toolNames = new Map(
+  Object.entries(policy.tools).map(([tool, { path, method }]) => [
+    spec.paths[path]?.[method.toLowerCase()]?.operationId,
+    tool,
+  ]),
+);
+function withToolNames(value) {
+  return JSON.parse(
+    JSON.stringify(value).replace(/`([a-z][a-z0-9_]*)`/g, (text, id) =>
+      toolNames.has(id) ? "`" + toolNames.get(id) + "`" : text,
+    ),
+  );
+}
+const scalars = ["string", "integer", "number", "boolean", "null"];
 
 // Keep every advertised schema self-contained for clients without an OpenAPI resolver.
 function resolve(value, seen = []) {
@@ -40,6 +56,9 @@ function resolve(value, seen = []) {
       ...resolve(rest, seen),
     };
   }
+  // The mapping points at OpenAPI components. The const of each variant says the same.
+  if (rest.discriminator?.propertyName)
+    rest.discriminator = { propertyName: rest.discriminator.propertyName };
   if (rest.type === "integer") {
     if (rest.ge !== undefined) {
       rest.minimum = rest.ge;
@@ -56,7 +75,8 @@ function resolve(value, seen = []) {
 }
 
 function generate([name, config]) {
-  const { path, method, title, access, destructive, openWorld } = config;
+  const { path, method, title, access, destructive, openWorld, bodyField } =
+    config;
   const route = method + " " + path;
   const op = spec.paths[path]?.[method.toLowerCase()];
   const read = method === "GET";
@@ -102,8 +122,12 @@ function generate([name, config]) {
     const field = resolve(p.schema);
     const variants = field?.anyOf ?? [field];
     if (
-      !variants.every((v) =>
-        ["string", "integer", "number", "boolean", "null"].includes(v?.type),
+      !variants.every(
+        (v) =>
+          scalars.includes(v?.type) ||
+          (p.in === "query" &&
+            v?.type === "array" &&
+            scalars.includes(v.items?.type)),
       ) ||
       (p.in === "path" && !p.required)
     )
@@ -130,7 +154,13 @@ function generate([name, config]) {
     )
       throw Error("Unsupported body " + route);
     const schema = resolve(content[body].schema);
-    if (schema.oneOf) {
+    if (bodyField) {
+      // Clients handle a union better inside one field than spread over the whole input.
+      if (!schema.oneOf || !schema.discriminator || body !== "application/json")
+        throw Error("Unsupported body field " + route);
+      const { title: _, ...union } = schema;
+      add(bodyField, { type: "object", ...union }, true);
+    } else if (schema.oneOf) {
       if (Object.keys(properties).length || !schema.discriminator)
         throw Error("Unsupported body union " + route);
       inputSchema.oneOf = schema.oneOf;
@@ -177,7 +207,10 @@ function generate([name, config]) {
   );
   if (success.length !== 1) throw Error("Review response codes " + route);
   const response = op.responses[success[0]].content;
-  const outputSchema = resolve(response?.["application/json"]?.schema);
+  let outputSchema = resolve(response?.["application/json"]?.schema);
+  // MCP requires an object at the top, which a union of objects does not say by itself.
+  if (outputSchema?.oneOf?.every((variant) => variant.type === "object"))
+    outputSchema = { type: "object", ...outputSchema };
   const result =
     success[0] === "204"
       ? "empty"
@@ -196,9 +229,9 @@ function generate([name, config]) {
   const tool = {
     name,
     title,
-    description,
-    inputSchema,
-    outputSchema,
+    description: withToolNames(description),
+    inputSchema: withToolNames(inputSchema),
+    outputSchema: outputSchema && withToolNames(outputSchema),
     annotations: {
       readOnlyHint: read,
       destructiveHint: destructive,
@@ -206,7 +239,15 @@ function generate([name, config]) {
     },
   };
   ajv.addSchema(inputSchema, name);
-  return { tool, method, path, params, body, result };
+  return {
+    tool,
+    method,
+    path,
+    params,
+    body,
+    ...(bodyField ? { bodyField } : {}),
+    result,
+  };
 }
 const bindings = Object.entries(policy.tools).map(generate);
 if (!bindings.length) throw Error("Empty tool policy");

@@ -56,15 +56,47 @@ async function connect(
 test("read-only grants hide and deny writes even if the client cached a full catalog", async (t) => {
   const { client, call, calls } = await connect(t, "read-only");
   const { tools } = await client.listTools();
-  assert.equal(tools.length, 17);
+  assert.equal(tools.length, 40);
   assert.ok(tools.every((tool) => tool.annotations.readOnlyHint));
   assert.equal((await call("delete_event", event)).isError, true);
+  assert.equal(
+    (
+      await call("live_invite_to_stage", {
+        community_id: community,
+        room_id: "uid_1",
+        user_id: "22222222-2222-4222-8222-222222222222",
+      })
+    ).isError,
+    true,
+  );
   assert.equal(calls.length, 0);
+});
+test("live discovery uses the permanent community ID even when the handle changes", async (t) => {
+  const { call, calls } = await connect(t, "full", () =>
+    Response.json({
+      roomId: "room",
+      community: { id: community, handle: "new_name" },
+      readOnly: false,
+    }),
+  );
+  const lookup = "live_get_current_room";
+  for (const args of [
+    { community_handle: "old_name" },
+    { community_id: "old_name" },
+  ])
+    assert.equal((await call(lookup, args)).isError, true);
+  assert.equal(calls.length, 0);
+  const result = await call(lookup, { community_id: community });
+  assert.equal(result.structuredContent.roomId, "room");
+  assert.equal(
+    calls[0].url,
+    `https://api.tapin.io/v1/communities/${community}/live`,
+  );
 });
 test("full catalog, encoded cursor, safe path and request headers", async (t) => {
   const { client, call, calls } = await connect(t);
   const { tools } = await client.listTools();
-  assert.equal(tools.length, 30);
+  assert.equal(tools.length, 99);
   assert.equal(
     tools.find((x) => x.name === "delete_event").annotations.destructiveHint,
     true,
@@ -90,16 +122,20 @@ test("full catalog, encoded cursor, safe path and request headers", async (t) =>
     { authorization: "replace" },
   ])
     assert.equal((await call("list_communities", args)).isError, true);
-  for (const id of ["..", "a/b", ""])
+  for (const id of ["..", "a/b", "", "a b?"])
     assert.equal(
       (await call("delete_event", { ...event, event_id: id })).isError,
       true,
     );
   assert.equal(calls.length, 1);
-  await call("list_event_chat", { ...event, event_id: "a b?" });
+  await call("live_get_thread_replies", {
+    community_id: community,
+    room_id: "room",
+    message_id: "chat:42",
+  });
   assert.equal(
     calls[1].url,
-    `https://api.tapin.io/v1/communities/${community}/events/a%20b%3F/chat`,
+    `https://api.tapin.io/v1/communities/${community}/live/room/chat/messages/chat%3A42/replies`,
   );
 });
 test("a community handle or a mismatched event ID never reaches the API", async (t) => {

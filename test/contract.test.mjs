@@ -34,16 +34,16 @@ test("generation ignores new routes and detects missing or incompatible approved
     });
   }
   const path = "/v1/communities";
-  modified.paths["/v1/unapproved"] = structuredClone(modified.paths[path]);
+  modified.paths["/v1/not-listed"] = structuredClone(modified.paths[path]);
   const result = generate();
   assert.equal(result.status, 0, result.stderr);
   assert.doesNotMatch(
     readFileSync(join(cwd, "src/generated.ts"), "utf8"),
-    /unapproved/,
+    /not-listed/,
   );
   modified.paths[path].get.parameters[0].schema = {
     type: "array",
-    items: { type: "string" },
+    items: { type: "object" },
   };
   assert.match(generate().stderr, /Unsupported parameter schema/);
   delete modified.paths[path];
@@ -69,22 +69,62 @@ const examples = {
   upload_event_thumbnail: picture,
   set_scheduled_event_cover: picture,
   create_short_link: { type: "communityProfile", communityId: community },
+  live_update_room: { title: "New title" },
+  live_ai_update_moderation_settings: {
+    guidelines: [
+      {
+        rawGuideline: "No spoilers",
+        processedGuideline: "Remove messages with spoilers",
+        defaultAction: "ACTION_DELETE",
+      },
+    ],
+  },
+  live_ai_draft_moderation_settings: {
+    source: { type: "custom", text: "No spoilers" },
+  },
+  live_ai_generate_widget: {
+    widget: { type: "fact_check", source: { type: "custom", text: "A claim" } },
+  },
+  live_ai_update_widget_settings: { changes: [{ feature: "poll" }] },
+  live_set_anonymous_viewing: { enabled: true },
+  live_upload_chat_attachment: {
+    filename: "a.txt",
+    contentType: "text/plain",
+    contentBase64: "YQ==",
+  },
+  live_send_chat: { text: "Hello" },
+  live_edit_message: { text: "Hello again" },
+  live_feature_message: { durationSeconds: 20 },
+  live_pin_message: {},
+  live_invite_members: { mode: "all" },
+  live_set_open_stage: { enabled: false },
+  live_change_role: { role: "host" },
+  live_publish_room: { autoRecord: true },
+  live_update_qna_question: { approved: true },
+  live_update_qna_stage: { phase: "voting" },
+  live_start_recording: {},
+  live_set_recording_visibility: { recordingVisibility: "all_members" },
+  live_activate_showcase_item: { discountId: "7" },
+  live_publish_widget: {
+    widget: { type: "poll", question: "Who wins?", options: ["Us", "Them"] },
+  },
+  live_set_widget_expiry: { durationSeconds: 60 },
+  live_reopen_poll: {},
 };
+const queries = { live_search_chat: { query: "goal" } };
 test("every approved operation maps to one upstream request with the documented verb and body", async (t) => {
   const requests = [];
+  let approved;
   const server = createServer(
     { access: "full", apiKey: "example" },
     {
       fetch: async (url, init) => {
         requests.push(new Request(url, init));
-        const path = url.pathname
-          .replace(`/${community}/`, "/{community_id}/")
-          .replace("/sample", "/{event_id}")
-          .replace("/planned", "/{scheduled_event_id}")
-          .replace("/image", "/{thumbnail_id}");
-        const responses = spec.paths[path][init.method.toLowerCase()].responses;
+        const { path, method } = approved;
+        const responses = spec.paths[path][method.toLowerCase()].responses;
         if (responses["204"]) return new Response(null, { status: 204 });
-        if (path.endsWith("/transcript")) return new Response("WEBVTT");
+        if (responses["200"]?.content["text/vtt"])
+          return new Response("WEBVTT");
         return Response.json({});
       },
     },
@@ -102,11 +142,19 @@ test("every approved operation maps to one upstream request with the documented 
     event_id: "sample",
     scheduled_event_id: "planned",
     thumbnail_id: "image",
+    room_id: "room",
+    message_id: "message",
+    user_id: "22222222-2222-4222-8222-222222222222",
+    widget_id: "widget",
+    output_id: "4",
+    promotion_id: "5",
   };
   // Skip client-side output validation here. The fixture inspects the request boundary.
-  for (const [name, { method, path }] of Object.entries(policy)) {
+  for (const [name, operationPolicy] of Object.entries(policy)) {
+    approved = operationPolicy;
+    const { method, path, bodyField } = approved;
     const operation = spec.paths[path][method.toLowerCase()];
-    const args = { ...examples[name] };
+    const args = { ...examples[name], ...queries[name] };
     for (const parameter of operation.parameters ?? [])
       if (parameter.in === "path")
         args[parameter.name] = values[parameter.name];
@@ -118,11 +166,16 @@ test("every approved operation maps to one upstream request with the documented 
     assert.equal(
       request.url,
       "https://api.tapin.io" +
-        path.replace(/\{(\w+)\}/g, (_, key) => values[key]),
+        path.replace(/\{(\w+)\}/g, (_, key) => values[key]) +
+        (queries[name] ? "?" + new URLSearchParams(queries[name]) : ""),
       name,
     );
     if (operation.requestBody?.content["application/json"])
-      assert.deepEqual(await request.json(), examples[name], name);
+      assert.deepEqual(
+        await request.json(),
+        bodyField ? examples[name][bodyField] : examples[name],
+        name,
+      );
     else if (operation.requestBody)
       assert.equal(
         (await request.formData()).get("picture").type,

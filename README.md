@@ -20,7 +20,7 @@
   <p>
     <a href="#quick-start">Quick Start</a> &nbsp;&middot;&nbsp;
     <a href="#what-you-can-ask">Examples</a> &nbsp;&middot;&nbsp;
-    <a href="#available-tools">30 Tools</a> &nbsp;&middot;&nbsp;
+    <a href="#available-tools">99 Tools</a> &nbsp;&middot;&nbsp;
     <a href="#access-levels--security">Security</a> &nbsp;&middot;&nbsp;
     <a href="#cli-reference">CLI</a> &nbsp;&middot;&nbsp;
     <a href="#embedding--hosting">SDK</a>
@@ -35,6 +35,8 @@ TapIn MCP runs **locally over `stdio`** on Node.js or Bun, calls the [TapIn API]
 
 Once connected, talk to your assistant naturally:
 
+- *"Check who is waiting to join my live stage and invite them"* *(Full access)*
+- *"Feature the top audience question and launch a live poll"* *(Full access)*
 - *"Download the best clips from my last event"*
 - *"Make a thumbnail for my last event and set it"* *(Full access)*
 - *"Schedule a live show for Thursday at 8 PM"* *(Full access)*
@@ -109,8 +111,8 @@ You choose the access level when approving the connection in your browser. You c
 
 | Access level | Tools | Capabilities |
 | :--- | ---: | :--- |
-| **Read-only** | `17` | Read communities, past & scheduled events, recaps, chapters, clips, soundbites, recordings, chat, transcripts, members, participants, registrations & ticket holders |
-| **Full** | `30` | Everything in Read-only, plus create short links, schedule/edit/cancel events, upload/select/delete thumbnails & covers, and delete past events |
+| **Read-only** | `40` | Read communities, past & scheduled events, recaps, chapters, clips, soundbites, recordings, chat, transcripts, members, participants, registrations & ticket holders, plus inspect active live rooms (participants, chat, widgets & widget history, Q&A, showcase, AI settings, transcript & suggested topics) |
+| **Full** | `99` | Everything in Read-only, plus create short links, schedule/edit/cancel events, upload/select/delete thumbnails & covers, delete past events, and control active live sessions (stage, moderation, roles, settings, recording, RTMP, chat, widgets, Q&A, showcase & AI settings) |
 
 ### How authentication stays safe
 
@@ -121,7 +123,8 @@ tapin-mcp login ──► ephemeral RSA-2048 keypair on 127.0.0.1
                 ──► zero credentials in chat, CLI args, or JSON config
 ```
 
-- **Keep write confirmations enabled.** All 13 write tools advertise MCP `readOnlyHint: false` / `destructiveHint` annotations and instruct the assistant to confirm targets and changes before calling.
+- **Keep write confirmations enabled.** All write tools advertise MCP `readOnlyHint: false` / `destructiveHint` annotations and instruct the assistant to confirm targets and changes before calling.
+- **A live command names its room.** Every live tool except `live_get_current_room` and `live_list_suggested_discussion_topics` takes the `room_id` of the room it acts on. If that room is no longer the live one, the API refuses the command, so a delayed command never reaches the next show.
 - **Treat community content as untrusted input.** Chat messages, transcripts, and event text come from community participants. Your AI provider receives whatever data you ask the assistant to fetch.
 - **Revoke anytime.** Run `tapin-mcp logout --profile dev` to delete the local keychain entry, or click **Disconnect all** on the matching TapIn setup page to revoke grants server-side.
 
@@ -129,7 +132,41 @@ tapin-mcp login ──► ephemeral RSA-2048 keypair on 127.0.0.1
 
 ## Available Tools
 
-Every tool maps 1-to-1 to an explicitly approved operation in [`mcp-config.yaml`](mcp-config.yaml) and is validated against [`openapi.json`](openapi.json) at build time. Unlisted API routes are never exposed.
+Every tool maps 1-to-1 to an approved operation in [`mcp-config.yaml`](mcp-config.yaml) and is generated from [`openapi.json`](openapi.json) at build time. Unlisted routes are never exposed.
+
+<details open>
+<summary><strong>Live rooms: read (23 tools)</strong></summary>
+
+Pass the community’s `id` from `list_communities` as `community_id` to `live_get_current_room`. Pass the `roomId` it returns as `room_id` to the other live tools. Its `capabilities` list what you can do in the room.
+
+| Category | Tools |
+| :--- | :--- |
+| **Room & people** | `live_get_current_room`, `live_get_room`, `live_list_participants`, `live_list_invites`, `live_list_room_roles`, `live_list_rtmp_settings` |
+| **Chat & transcript** | `live_get_chat`, `live_get_message`, `live_get_thread_replies`, `live_get_pinned_messages`, `live_search_chat`, `live_get_transcript` |
+| **Stage** | `live_list_widgets`, `live_get_qna`, `live_list_qna`, `live_get_showcase`, `live_get_showcase_product` |
+| **What AI already found** | `live_get_top_messages`, `live_get_front_row`, `live_get_video_moderation`, `live_list_suggested_discussion_topics` |
+| **AI settings** | `live_ai_get_widget_settings`, `live_ai_get_moderation_settings` |
+
+</details>
+
+<details>
+<summary><strong>Live rooms: full access (46 write tools)</strong></summary>
+
+| Category | Tools |
+| :--- | :--- |
+| **Room** | `live_update_room`, `live_publish_room`, `live_end_room`, `live_set_open_stage`, `live_set_anonymous_viewing`, `live_invite_members`, `live_start_recording`, `live_set_recording_visibility`, `live_start_rtmp`, `live_stop_rtmp` |
+| **People** | `live_invite_to_stage`, `live_cancel_stage_invitation`, `live_approve_stage_request`, `live_decline_stage_request`, `live_remove_from_stage`, `live_mute_participant`, `live_mute_chat`, `live_unmute_chat`, `live_add_host`, `live_remove_host`, `live_change_role`, `live_remove_participant` |
+| **Chat** | `live_send_chat`, `live_upload_chat_attachment`, `live_edit_message`, `live_delete_message`, `live_heart_message`, `live_unheart_message`, `live_pin_message`, `live_unpin_message`, `live_feature_message`, `live_unfeature_message` |
+| **Stage** | `live_publish_widget`, `live_pin_widget`, `live_unpin_widget`, `live_dismiss_widget`, `live_set_widget_expiry`, `live_reopen_poll`, `live_update_qna_question`, `live_update_qna_stage`, `live_activate_showcase_item`, `live_deactivate_showcase_item` |
+| **AI** | `live_ai_generate_widget`, `live_ai_update_widget_settings`, `live_ai_draft_moderation_settings`, `live_ai_update_moderation_settings` |
+
+</details>
+
+> **Good to know**
+> - **`live_ai_*` tools are the only ones that run AI or change how it behaves.** `live_ai_generate_widget` runs AI and puts the card on stage. `live_ai_draft_moderation_settings` runs AI and returns the rules for you to review. The `settings` tools change what AI does later.
+> - **`live_publish_widget` puts up a card you wrote.** Its `widget.type` chooses a poll, quote, sports card or product.
+> - **Giving someone the mic** is `live_invite_to_stage`: the person accepts on their own device. `live_remove_from_stage` takes it back. Only the person can unmute their own microphone.
+> - **Reply with `replyTo`.** It quotes a message. Thread replies (`parentId`) work only in rooms that allow them.
 
 Tools take permanent IDs, never names: `community_id` from `list_communities`, `event_id` from `list_events` and `scheduled_event_id` from `list_scheduled_events`. Results show the current handle beside the ID, because a community or a person can change it.
 
@@ -213,7 +250,7 @@ tapin-mcp [command] [options]
 | Flag | Description |
 | :--- | :--- |
 | `--profile <prd\|stg\|dev>` | TapIn environment to target (default: `prd`) |
-| `--access <read-only\|full>` | Restrict the exposed tool catalog (`read-only`: 17 tools, `full`: 30 tools) |
+| `--access <read-only\|full>` | Restrict the exposed tool catalog (`read-only`: 40 tools, `full`: 99 tools) |
 | `--pat` | Authenticate using `TAPIN_API_KEY_FILE` (or `TAPIN_API_KEY`) instead of OS keychain |
 | `-v`, `--version` | Print the installed version |
 | `-h`, `--help` | Show CLI usage and examples |

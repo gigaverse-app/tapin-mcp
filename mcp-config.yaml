@@ -239,3 +239,490 @@ tools:
     destructive: true
     openWorld: false
     description: Permanently delete a specific thumbnail from a past event.
+  # Live rooms. Tool names are live_ plus the operationId, and descriptions come from the API contract.
+  live_list_suggested_discussion_topics:
+    method: GET
+    path: /v1/communities/{community_id}/insights/suggested-discussion-topics
+    title: List suggested discussion topics
+    access: read
+    destructive: false
+    openWorld: false
+  live_get_current_room:
+    method: GET
+    path: /v1/communities/{community_id}/live
+    title: Get current live room
+    access: read
+    destructive: false
+    openWorld: false
+    description: "Find the community's current live room, who is in it and what this connection can do there. Use the id from list_communities as community_id. Call it before any other live tool and pass the returned roomId to them as room_id. capabilities lists what you can do: each name is a live tool without its live_ prefix. Only the creator who is live in the room can control it. Reading it does not join the broadcast."
+  live_get_room:
+    method: GET
+    path: /v1/communities/{community_id}/live/{room_id}
+    title: Get live room
+    access: read
+    destructive: false
+    openWorld: false
+  live_update_room:
+    method: PATCH
+    path: /v1/communities/{community_id}/live/{room_id}
+    title: Update live room
+    access: full
+    destructive: false
+    openWorld: false
+  live_ai_get_moderation_settings:
+    method: GET
+    path: /v1/communities/{community_id}/live/{room_id}/ai/moderation/settings
+    title: Get AI moderation settings
+    access: read
+    destructive: false
+    openWorld: false
+  live_ai_update_moderation_settings:
+    method: PATCH
+    path: /v1/communities/{community_id}/live/{room_id}/ai/moderation/settings
+    title: Update AI moderation settings
+    access: full
+    destructive: true
+    openWorld: false
+  live_ai_draft_moderation_settings:
+    method: POST
+    path: /v1/communities/{community_id}/live/{room_id}/ai/moderation/settings/draft
+    title: Draft AI moderation settings
+    access: full
+    destructive: false
+    openWorld: false
+  live_ai_generate_widget:
+    method: POST
+    path: /v1/communities/{community_id}/live/{room_id}/ai/widgets/generate
+    title: Generate live widget with AI
+    access: full
+    destructive: false
+    openWorld: false
+    bodyField: widget
+  live_ai_get_widget_settings:
+    method: GET
+    path: /v1/communities/{community_id}/live/{room_id}/ai/widgets/settings
+    title: Get AI widget settings
+    access: read
+    destructive: false
+    openWorld: false
+  live_ai_update_widget_settings:
+    method: PATCH
+    path: /v1/communities/{community_id}/live/{room_id}/ai/widgets/settings
+    title: Update AI widget settings
+    access: full
+    destructive: false
+    openWorld: false
+  live_set_anonymous_viewing:
+    method: PUT
+    path: /v1/communities/{community_id}/live/{room_id}/anonymous-viewing
+    title: Set anonymous viewing
+    access: full
+    destructive: false
+    openWorld: false
+  live_upload_chat_attachment:
+    method: POST
+    path: /v1/communities/{community_id}/live/{room_id}/chat/attachments
+    title: Upload chat attachment
+    access: full
+    destructive: false
+    openWorld: false
+  live_get_chat:
+    method: GET
+    path: /v1/communities/{community_id}/live/{room_id}/chat/messages
+    title: Get live chat
+    access: read
+    destructive: false
+    openWorld: false
+  live_send_chat:
+    method: POST
+    path: /v1/communities/{community_id}/live/{room_id}/chat/messages
+    title: Send live chat message
+    access: full
+    destructive: false
+    openWorld: false
+  live_delete_message:
+    method: DELETE
+    path: /v1/communities/{community_id}/live/{room_id}/chat/messages/{message_id}
+    title: Delete message
+    access: full
+    destructive: true
+    openWorld: false
+  live_get_message:
+    method: GET
+    path: /v1/communities/{community_id}/live/{room_id}/chat/messages/{message_id}
+    title: Get message
+    access: read
+    destructive: false
+    openWorld: false
+  live_edit_message:
+    method: PATCH
+    path: /v1/communities/{community_id}/live/{room_id}/chat/messages/{message_id}
+    title: Edit message
+    access: full
+    destructive: false
+    openWorld: false
+  live_unfeature_message:
+    method: DELETE
+    path: /v1/communities/{community_id}/live/{room_id}/chat/messages/{message_id}/feature
+    title: Unfeature message
+    access: full
+    destructive: false
+    openWorld: false
+  live_feature_message:
+    method: PUT
+    path: /v1/communities/{community_id}/live/{room_id}/chat/messages/{message_id}/feature
+    title: Feature message
+    access: full
+    destructive: false
+    openWorld: false
+  live_unheart_message:
+    method: DELETE
+    path: /v1/communities/{community_id}/live/{room_id}/chat/messages/{message_id}/heart
+    title: Unheart message
+    access: full
+    destructive: false
+    openWorld: false
+  live_heart_message:
+    method: PUT
+    path: /v1/communities/{community_id}/live/{room_id}/chat/messages/{message_id}/heart
+    title: Heart message
+    access: full
+    destructive: false
+    openWorld: false
+  live_unpin_message:
+    method: DELETE
+    path: /v1/communities/{community_id}/live/{room_id}/chat/messages/{message_id}/pin
+    title: Unpin message
+    access: full
+    destructive: false
+    openWorld: false
+  live_pin_message:
+    method: PUT
+    path: /v1/communities/{community_id}/live/{room_id}/chat/messages/{message_id}/pin
+    title: Pin message
+    access: full
+    destructive: false
+    openWorld: false
+  live_get_thread_replies:
+    method: GET
+    path: /v1/communities/{community_id}/live/{room_id}/chat/messages/{message_id}/replies
+    title: Get thread replies
+    access: read
+    destructive: false
+    openWorld: false
+  live_get_pinned_messages:
+    method: GET
+    path: /v1/communities/{community_id}/live/{room_id}/chat/pinned-messages
+    title: Get pinned messages
+    access: read
+    destructive: false
+    openWorld: false
+  live_search_chat:
+    method: GET
+    path: /v1/communities/{community_id}/live/{room_id}/chat/search
+    title: Search chat
+    access: read
+    destructive: false
+    openWorld: false
+  live_end_room:
+    method: POST
+    path: /v1/communities/{community_id}/live/{room_id}/end
+    title: End live room
+    access: full
+    destructive: true
+    openWorld: false
+  live_get_front_row:
+    method: GET
+    path: /v1/communities/{community_id}/live/{room_id}/insights/front-row
+    title: Get front row
+    access: read
+    destructive: false
+    openWorld: false
+  live_get_video_moderation:
+    method: GET
+    path: /v1/communities/{community_id}/live/{room_id}/insights/participants/{user_id}/video-moderation
+    title: Get video moderation
+    access: read
+    destructive: false
+    openWorld: false
+  live_get_top_messages:
+    method: GET
+    path: /v1/communities/{community_id}/live/{room_id}/insights/top-messages
+    title: Get top messages
+    access: read
+    destructive: false
+    openWorld: false
+  live_list_invites:
+    method: GET
+    path: /v1/communities/{community_id}/live/{room_id}/invites
+    title: List invites
+    access: read
+    destructive: false
+    openWorld: false
+  live_invite_members:
+    method: POST
+    path: /v1/communities/{community_id}/live/{room_id}/invites
+    title: Invite members
+    access: full
+    destructive: false
+    openWorld: false
+  live_set_open_stage:
+    method: PUT
+    path: /v1/communities/{community_id}/live/{room_id}/open-stage
+    title: Set open stage
+    access: full
+    destructive: false
+    openWorld: false
+  live_list_participants:
+    method: GET
+    path: /v1/communities/{community_id}/live/{room_id}/participants
+    title: List participants
+    access: read
+    destructive: false
+    openWorld: false
+  live_remove_participant:
+    method: DELETE
+    path: /v1/communities/{community_id}/live/{room_id}/participants/{user_id}
+    title: Remove participant
+    access: full
+    destructive: true
+    openWorld: false
+  live_unmute_chat:
+    method: DELETE
+    path: /v1/communities/{community_id}/live/{room_id}/participants/{user_id}/chat-mute
+    title: Unmute chat
+    access: full
+    destructive: false
+    openWorld: false
+  live_mute_chat:
+    method: PUT
+    path: /v1/communities/{community_id}/live/{room_id}/participants/{user_id}/chat-mute
+    title: Mute chat
+    access: full
+    destructive: false
+    openWorld: false
+  live_remove_host:
+    method: DELETE
+    path: /v1/communities/{community_id}/live/{room_id}/participants/{user_id}/host
+    title: Remove host
+    access: full
+    destructive: true
+    openWorld: false
+  live_add_host:
+    method: PUT
+    path: /v1/communities/{community_id}/live/{room_id}/participants/{user_id}/host
+    title: Add host
+    access: full
+    destructive: false
+    openWorld: false
+  live_mute_participant:
+    method: PUT
+    path: /v1/communities/{community_id}/live/{room_id}/participants/{user_id}/mute
+    title: Mute participant
+    access: full
+    destructive: false
+    openWorld: false
+  live_change_role:
+    method: PUT
+    path: /v1/communities/{community_id}/live/{room_id}/participants/{user_id}/role
+    title: Change role
+    access: full
+    destructive: false
+    openWorld: false
+  live_remove_from_stage:
+    method: DELETE
+    path: /v1/communities/{community_id}/live/{room_id}/participants/{user_id}/stage
+    title: Remove from stage (revoke mic)
+    access: full
+    destructive: true
+    openWorld: false
+  live_cancel_stage_invitation:
+    method: DELETE
+    path: /v1/communities/{community_id}/live/{room_id}/participants/{user_id}/stage-invitation
+    title: Cancel stage invitation
+    access: full
+    destructive: false
+    openWorld: false
+  live_invite_to_stage:
+    method: PUT
+    path: /v1/communities/{community_id}/live/{room_id}/participants/{user_id}/stage-invitation
+    title: Invite to stage (give mic)
+    access: full
+    destructive: false
+    openWorld: false
+  live_approve_stage_request:
+    method: POST
+    path: /v1/communities/{community_id}/live/{room_id}/participants/{user_id}/stage-request/approve
+    title: Approve stage request
+    access: full
+    destructive: false
+    openWorld: false
+  live_decline_stage_request:
+    method: POST
+    path: /v1/communities/{community_id}/live/{room_id}/participants/{user_id}/stage-request/decline
+    title: Decline stage request
+    access: full
+    destructive: false
+    openWorld: false
+  live_publish_room:
+    method: POST
+    path: /v1/communities/{community_id}/live/{room_id}/publish
+    title: Take live room to its audience
+    access: full
+    destructive: false
+    openWorld: false
+  live_get_qna:
+    method: GET
+    path: /v1/communities/{community_id}/live/{room_id}/qna
+    title: Get live Q&A state
+    access: read
+    destructive: false
+    openWorld: false
+  live_list_qna:
+    method: GET
+    path: /v1/communities/{community_id}/live/{room_id}/qna/questions
+    title: List live Q&A questions
+    access: read
+    destructive: false
+    openWorld: false
+  live_update_qna_question:
+    method: PATCH
+    path: /v1/communities/{community_id}/live/{room_id}/qna/questions/{message_id}
+    title: Update live Q&A question
+    access: full
+    destructive: false
+    openWorld: false
+  live_update_qna_stage:
+    method: PUT
+    path: /v1/communities/{community_id}/live/{room_id}/qna/stage
+    title: Update live Q&A stage
+    access: full
+    destructive: false
+    openWorld: false
+  live_start_recording:
+    method: POST
+    path: /v1/communities/{community_id}/live/{room_id}/recording/start
+    title: Start recording
+    access: full
+    destructive: false
+    openWorld: false
+  live_set_recording_visibility:
+    method: PUT
+    path: /v1/communities/{community_id}/live/{room_id}/recording/visibility
+    title: Set recording visibility
+    access: full
+    destructive: false
+    openWorld: false
+  live_list_room_roles:
+    method: GET
+    path: /v1/communities/{community_id}/live/{room_id}/roles
+    title: List room roles
+    access: read
+    destructive: false
+    openWorld: false
+  live_list_rtmp_settings:
+    method: GET
+    path: /v1/communities/{community_id}/live/{room_id}/rtmp-outputs
+    title: List RTMP outputs
+    access: read
+    destructive: false
+    openWorld: false
+  live_start_rtmp:
+    method: POST
+    path: /v1/communities/{community_id}/live/{room_id}/rtmp-outputs/{output_id}/start
+    title: Start RTMP output
+    access: full
+    destructive: false
+    openWorld: false
+  live_stop_rtmp:
+    method: POST
+    path: /v1/communities/{community_id}/live/{room_id}/rtmp-outputs/{output_id}/stop
+    title: Stop RTMP output
+    access: full
+    destructive: true
+    openWorld: false
+  live_get_showcase:
+    method: GET
+    path: /v1/communities/{community_id}/live/{room_id}/showcase
+    title: Get showcase
+    access: read
+    destructive: false
+    openWorld: false
+  live_get_showcase_product:
+    method: GET
+    path: /v1/communities/{community_id}/live/{room_id}/showcase/{promotion_id}
+    title: Get showcase product
+    access: read
+    destructive: false
+    openWorld: false
+  live_deactivate_showcase_item:
+    method: DELETE
+    path: /v1/communities/{community_id}/live/{room_id}/showcase/{promotion_id}/activation
+    title: Deactivate showcase item
+    access: full
+    destructive: false
+    openWorld: false
+  live_activate_showcase_item:
+    method: PUT
+    path: /v1/communities/{community_id}/live/{room_id}/showcase/{promotion_id}/activation
+    title: Activate showcase item
+    access: full
+    destructive: false
+    openWorld: false
+  live_get_transcript:
+    method: GET
+    path: /v1/communities/{community_id}/live/{room_id}/transcript
+    title: Get live transcript
+    access: read
+    destructive: false
+    openWorld: false
+  live_list_widgets:
+    method: GET
+    path: /v1/communities/{community_id}/live/{room_id}/widgets
+    title: List live widgets
+    access: read
+    destructive: false
+    openWorld: false
+  live_publish_widget:
+    method: POST
+    path: /v1/communities/{community_id}/live/{room_id}/widgets
+    title: Publish live widget
+    access: full
+    destructive: false
+    openWorld: false
+    bodyField: widget
+  live_dismiss_widget:
+    method: POST
+    path: /v1/communities/{community_id}/live/{room_id}/widgets/{widget_id}/dismiss
+    title: Dismiss widget
+    access: full
+    destructive: true
+    openWorld: false
+  live_set_widget_expiry:
+    method: PUT
+    path: /v1/communities/{community_id}/live/{room_id}/widgets/{widget_id}/expiry
+    title: Set widget expiry
+    access: full
+    destructive: false
+    openWorld: false
+  live_unpin_widget:
+    method: DELETE
+    path: /v1/communities/{community_id}/live/{room_id}/widgets/{widget_id}/pin
+    title: Unpin widget
+    access: full
+    destructive: false
+    openWorld: false
+  live_pin_widget:
+    method: PUT
+    path: /v1/communities/{community_id}/live/{room_id}/widgets/{widget_id}/pin
+    title: Pin widget
+    access: full
+    destructive: false
+    openWorld: false
+  live_reopen_poll:
+    method: POST
+    path: /v1/communities/{community_id}/live/{room_id}/widgets/{widget_id}/reopen-poll
+    title: Reopen poll
+    access: full
+    destructive: false
+    openWorld: false
