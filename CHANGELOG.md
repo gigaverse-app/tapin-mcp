@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.5.0](https://github.com/gigaverse-app/tapin-mcp/compare/v0.4.0...v0.5.0) (2026-12-31)
+
+
+### ⚠ BREAKING CHANGES
+
+* community_handle is replaced by community_id, and scheduled-event tools take scheduled_event_id instead of event_id.
+
+### Features
+
+* add live-room tools generated from the TapIn API ([#9](https://github.com/gigaverse-app/tapin-mcp/issues/9)) ([87cde27](https://github.com/gigaverse-app/tapin-mcp/commit/87cde27afc85e8b18bc62547e99d8ba0612398be))
+* address every community and event by its permanent ID ([#10](https://github.com/gigaverse-app/tapin-mcp/issues/10)) ([f28ab84](https://github.com/gigaverse-app/tapin-mcp/commit/f28ab84e70e9b8b84feca5248413053e1de17d14))
+
 ## [0.4.0](https://github.com/gigaverse-app/tapin-mcp/compare/v0.3.1...v0.4.0) (2026-12-18)
 
 
