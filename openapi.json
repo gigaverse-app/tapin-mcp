@@ -4079,9 +4079,16 @@
       "GuidelinesResult": {
         "properties": {
           "guidelineSetId": {
-            "description": "Identifier of the list in use.",
-            "title": "Guidelinesetid",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Identifier of the list in use. Null when the room never had guidelines.",
+            "title": "Guidelinesetid"
           },
           "guidelines": {
             "description": "Guidelines in use.",
@@ -4097,10 +4104,17 @@
             "type": "string"
           },
           "updatedAt": {
-            "description": "When the guidelines last changed.",
-            "format": "date-time",
-            "title": "Updatedat",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the guidelines last changed. Null when the room never had guidelines.",
+            "title": "Updatedat"
           }
         },
         "required": [
