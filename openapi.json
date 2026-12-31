@@ -316,7 +316,7 @@
           },
           "durationMinutes": {
             "description": "Length of a single session in minutes.",
-            "exclusiveMinimum": 0.0,
+            "exclusiveMinimum": 0,
             "title": "Durationminutes",
             "type": "integer"
           },
@@ -328,8 +328,8 @@
           },
           "occurrences": {
             "description": "Periods to cover, up to 52 weeks or 12 months.",
-            "maximum": 52.0,
-            "minimum": 1.0,
+            "maximum": 52,
+            "minimum": 1,
             "title": "Occurrences",
             "type": "integer"
           },
@@ -368,8 +368,8 @@
           "weekdays": {
             "description": "Weekdays for weekly sessions, from Sunday (0) to Saturday (6).",
             "items": {
-              "maximum": 6.0,
-              "minimum": 0.0,
+              "maximum": 6,
+              "minimum": 0,
               "type": "integer"
             },
             "title": "Weekdays",
@@ -472,8 +472,8 @@
           },
           "capacity": {
             "description": "Seats per session. Currently one.",
-            "maximum": 1.0,
-            "minimum": 1.0,
+            "maximum": 1,
+            "minimum": 1,
             "title": "Capacity",
             "type": "integer"
           },
@@ -504,8 +504,8 @@
           },
           "priceCents": {
             "description": "Price per session in USD cents. Zero is free.",
-            "maximum": 1000000.0,
-            "minimum": 0.0,
+            "maximum": 1000000,
+            "minimum": 0,
             "title": "Pricecents",
             "type": "integer"
           },
@@ -702,7 +702,7 @@
             "description": "The livestream that started. Send it when ending this broadcast. The published event keeps this ID."
           },
           "expiresAt": {
-            "description": "When the token expires. Repeat start to reconnect.",
+            "description": "When the token expires. Request a fresh token to reconnect.",
             "format": "date-time",
             "title": "Expiresat",
             "type": "string"
@@ -723,19 +723,19 @@
             "description": "The scheduled event being hosted."
           },
           "token": {
-            "description": "Host connection credential. Never log or cache it.",
+            "description": "LiveKit host streaming credential. Never log or cache it.",
             "minLength": 1,
             "title": "Token",
             "type": "string"
           }
         },
         "required": [
-          "scheduledEventId",
           "openStageMode",
-          "eventId",
           "livekitUrl",
           "token",
-          "expiresAt"
+          "expiresAt",
+          "scheduledEventId",
+          "eventId"
         ],
         "title": "BroadcastSession",
         "type": "object"
@@ -1446,7 +1446,7 @@
           },
           "totalCount": {
             "description": "Total matching items before pagination",
-            "minimum": 0.0,
+            "minimum": 0,
             "title": "Totalcount",
             "type": "integer"
           }
@@ -1482,7 +1482,7 @@
           },
           "totalCount": {
             "description": "Total matching items before pagination",
-            "minimum": 0.0,
+            "minimum": 0,
             "title": "Totalcount",
             "type": "integer"
           }
@@ -1500,8 +1500,8 @@
           "durationSeconds": {
             "anyOf": [
               {
-                "maximum": 600.0,
-                "minimum": 16.0,
+                "maximum": 600,
+                "minimum": 16,
                 "type": "integer"
               },
               {
@@ -1552,8 +1552,8 @@
           "durationSeconds": {
             "anyOf": [
               {
-                "maximum": 300.0,
-                "minimum": 5.0,
+                "maximum": 300,
+                "minimum": 5,
                 "type": "integer"
               },
               {
@@ -3061,7 +3061,7 @@
           "height": {
             "anyOf": [
               {
-                "exclusiveMinimum": 0.0,
+                "exclusiveMinimum": 0,
                 "type": "integer"
               },
               {
@@ -3097,7 +3097,7 @@
           "width": {
             "anyOf": [
               {
-                "exclusiveMinimum": 0.0,
+                "exclusiveMinimum": 0,
                 "type": "integer"
               },
               {
@@ -3506,8 +3506,8 @@
           "durationSeconds": {
             "default": 15,
             "description": "Seconds the message stays on stage.",
-            "maximum": 300.0,
-            "minimum": 5.0,
+            "maximum": 300,
+            "minimum": 5,
             "title": "Durationseconds",
             "type": "integer"
           }
@@ -4052,6 +4052,65 @@
           }
         },
         "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "HostBroadcastSession": {
+        "description": "LiveKit host streaming credential for the room creator alone.",
+        "properties": {
+          "expiresAt": {
+            "description": "When the token expires. Request a fresh token to reconnect.",
+            "format": "date-time",
+            "title": "Expiresat",
+            "type": "string"
+          },
+          "livekitUrl": {
+            "description": "LiveKit server URL for the host client.",
+            "minLength": 1,
+            "title": "Livekiturl",
+            "type": "string"
+          },
+          "openStageMode": {
+            "description": "Effective open-stage setting of this room.",
+            "title": "Openstagemode",
+            "type": "boolean"
+          },
+          "roomId": {
+            "$ref": "#/components/schemas/EventId",
+            "description": "Permanent identifier of the live room. Pass this as roomId to live-room routes."
+          },
+          "roomMode": {
+            "description": "Current room broadcast mode, such as pre_live or live.",
+            "minLength": 1,
+            "title": "Roommode",
+            "type": "string"
+          },
+          "scheduledEventId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScheduledEventId"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Attached scheduled event ID, or null for an ad-hoc room."
+          },
+          "token": {
+            "description": "LiveKit host streaming credential. Never log or cache it.",
+            "minLength": 1,
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "openStageMode",
+          "livekitUrl",
+          "token",
+          "expiresAt",
+          "roomId",
+          "roomMode"
+        ],
+        "title": "HostBroadcastSession",
         "type": "object"
       },
       "InviteMode": {
@@ -5019,6 +5078,107 @@
         "title": "LiveRoomParticipant",
         "type": "object"
       },
+      "LiveRoomStart": {
+        "additionalProperties": false,
+        "description": "Start a room as the authenticated creator. Only live starts accept audience and recording options.",
+        "properties": {
+          "anonymousViewing": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Let people watch without signing in. Applies only when mode is live.",
+            "title": "Anonymousviewing"
+          },
+          "autoRecord": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Start recording immediately. Applies only when mode is live.",
+            "title": "Autorecord"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 5000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Initial room description, when set.",
+            "title": "Description"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/RoomStartMode",
+            "default": "pre_live",
+            "description": "Whether to start privately in pre-live or go live immediately."
+          },
+          "openStageMode": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Let viewers join the stage directly. Applies only when mode is live.",
+            "title": "Openstagemode"
+          },
+          "scheduledEventId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScheduledEventId"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Scheduled event in this community to attach to this room, when set."
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Initial room title, when set.",
+            "title": "Title"
+          },
+          "tokenTtlSeconds": {
+            "anyOf": [
+              {
+                "maximum": 21600,
+                "minimum": 60,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional lifetime for the LiveKit host token in seconds (60 to 21600). Omit for the 6-hour default.",
+            "title": "Tokenttlseconds"
+          }
+        },
+        "title": "LiveRoomStart",
+        "type": "object"
+      },
       "LiveRoomState": {
         "description": "The live room, who is in it and what this key can do there.",
         "properties": {
@@ -5264,7 +5424,7 @@
           },
           "sizeBytes": {
             "description": "File size in bytes.",
-            "minimum": 1.0,
+            "minimum": 1,
             "title": "Sizebytes",
             "type": "integer"
           },
@@ -5741,8 +5901,8 @@
           "expirationSeconds": {
             "anyOf": [
               {
-                "maximum": 86400.0,
-                "minimum": 10.0,
+                "maximum": 86400,
+                "minimum": 10,
                 "type": "integer"
               },
               {
@@ -5812,8 +5972,8 @@
           "durationSeconds": {
             "anyOf": [
               {
-                "maximum": 600.0,
-                "minimum": 16.0,
+                "maximum": 600,
+                "minimum": 16,
                 "type": "integer"
               },
               {
@@ -6211,8 +6371,8 @@
           "durationSeconds": {
             "anyOf": [
               {
-                "maximum": 300.0,
-                "minimum": 5.0,
+                "maximum": 300,
+                "minimum": 5,
                 "type": "integer"
               },
               {
@@ -6414,8 +6574,8 @@
           "durationSeconds": {
             "anyOf": [
               {
-                "maximum": 300.0,
-                "minimum": 5.0,
+                "maximum": 300,
+                "minimum": 5,
                 "type": "integer"
               },
               {
@@ -6870,7 +7030,7 @@
       "RecordingCollection_EventChapter_": {
         "properties": {
           "count": {
-            "minimum": 0.0,
+            "minimum": 0,
             "title": "Count",
             "type": "integer"
           },
@@ -6903,7 +7063,7 @@
       "RecordingCollection_EventClip_": {
         "properties": {
           "count": {
-            "minimum": 0.0,
+            "minimum": 0,
             "title": "Count",
             "type": "integer"
           },
@@ -6936,7 +7096,7 @@
       "RecordingCollection_EventSoundbite_": {
         "properties": {
           "count": {
-            "minimum": 0.0,
+            "minimum": 0,
             "title": "Count",
             "type": "integer"
           },
@@ -6969,7 +7129,7 @@
       "RecordingCollection_EventThumbnail_": {
         "properties": {
           "count": {
-            "minimum": 0.0,
+            "minimum": 0,
             "title": "Count",
             "type": "integer"
           },
@@ -7148,7 +7308,7 @@
           "durationSeconds": {
             "anyOf": [
               {
-                "minimum": 0.0,
+                "minimum": 0,
                 "type": "number"
               },
               {
@@ -7184,7 +7344,7 @@
           "height": {
             "anyOf": [
               {
-                "exclusiveMinimum": 0.0,
+                "exclusiveMinimum": 0,
                 "type": "integer"
               },
               {
@@ -7207,7 +7367,7 @@
           "sizeBytes": {
             "anyOf": [
               {
-                "minimum": 0.0,
+                "minimum": 0,
                 "type": "integer"
               },
               {
@@ -7233,7 +7393,7 @@
           "width": {
             "anyOf": [
               {
-                "exclusiveMinimum": 0.0,
+                "exclusiveMinimum": 0,
                 "type": "integer"
               },
               {
@@ -7835,7 +7995,7 @@
           "wordCount": {
             "anyOf": [
               {
-                "minimum": 0.0,
+                "minimum": 0,
                 "type": "integer"
               },
               {
@@ -8175,6 +8335,14 @@
         ],
         "title": "RoomSource",
         "type": "object"
+      },
+      "RoomStartMode": {
+        "enum": [
+          "pre_live",
+          "live"
+        ],
+        "title": "RoomStartMode",
+        "type": "string"
       },
       "RoomUpdate": {
         "additionalProperties": false,
@@ -9265,7 +9433,7 @@
         "description": "Canonical Product ticket fields with strict public unknown-field handling.",
         "properties": {
           "attendanceLimit": {
-            "minimum": 1.0,
+            "minimum": 1,
             "title": "Attendancelimit",
             "type": "integer"
           },
@@ -9300,8 +9468,8 @@
             "type": "string"
           },
           "price": {
-            "maximum": 1000000.0,
-            "minimum": 0.0,
+            "maximum": 1000000,
+            "minimum": 0,
             "title": "Price",
             "type": "integer"
           },
@@ -10962,8 +11130,8 @@
           "priorityScore": {
             "anyOf": [
               {
-                "maximum": 100.0,
-                "minimum": 0.0,
+                "maximum": 100,
+                "minimum": 0,
                 "type": "number"
               },
               {
@@ -11053,7 +11221,7 @@
           },
           "awayWeight": {
             "description": "Relative size of the visiting team's bar.",
-            "minimum": 0.0,
+            "minimum": 0,
             "title": "Awayweight",
             "type": "number"
           },
@@ -11065,7 +11233,7 @@
           },
           "homeWeight": {
             "description": "Relative size of the home team's bar.",
-            "minimum": 0.0,
+            "minimum": 0,
             "title": "Homeweight",
             "type": "number"
           },
@@ -11998,7 +12166,7 @@
           "revision": {
             "anyOf": [
               {
-                "minimum": 0.0,
+                "minimum": 0,
                 "type": "integer"
               },
               {
@@ -12673,8 +12841,8 @@
         "properties": {
           "durationSeconds": {
             "description": "Seconds from now until the widget expires from stage.",
-            "maximum": 600.0,
-            "minimum": 1.0,
+            "maximum": 600,
+            "minimum": 1,
             "title": "Durationseconds",
             "type": "integer"
           }
@@ -12828,6 +12996,28 @@
           "isPinned"
         ],
         "title": "WidgetPinResult",
+        "type": "object"
+      },
+      "HostTokenOptions": {
+        "additionalProperties": false,
+        "description": "Optional lifetime override for a creator's LiveKit host streaming credential.",
+        "properties": {
+          "tokenTtlSeconds": {
+            "anyOf": [
+              {
+                "maximum": 21600,
+                "minimum": 60,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional lifetime for the LiveKit host token in seconds (60 to 21600). Omit for the 6-hour default.",
+            "title": "Tokenttlseconds"
+          }
+        },
+        "title": "HostTokenOptions",
         "type": "object"
       }
     },
@@ -16773,7 +16963,7 @@
     },
     "/v1/communities/{community_id}/live": {
       "get": {
-        "description": "Find the community's current live room, who is in it and what this key can do there.\n\nEvery other live-room route needs the `roomId` returned here. `capabilities` lists the operation IDs you\ncan call. Only the creator who is live in the room can control it. Reading it does not join the broadcast.",
+        "description": "Find the community's current live room, who is in it and what this key can do there.\n\nUse this `roomId` for room-specific routes. `capabilities` lists the controls available to this key.\nOnly the creator who is live in the room can control it. Reading it does not join the broadcast.",
         "operationId": "get_current_room",
         "parameters": [
           {
@@ -16906,6 +17096,158 @@
           }
         ],
         "summary": "Get Current Room",
+        "tags": [
+          "Developer API"
+        ]
+      }
+    },
+    "/v1/communities/{community_id}/live/start": {
+      "post": {
+        "description": "Start a room as the authenticated creator, privately (`pre_live`) by default or immediately with `mode: live`.\n\nThe key owner must personally own or manage the community and pass seller approval where enforced. Use\n`livekitUrl` and `token` (valid for 6 hours by default; pass `tokenTtlSeconds` to shorten it) to stream audio\nand video as the creator. If you already own the active room, retrying ignores room options (`mode`, `title`,\nstage and recording settings) and returns a fresh token for the existing room; check `roomMode` and use\n`publish` or `PATCH` to change it. Keep the response out of logs and caches.",
+        "operationId": "start_room",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "community_id",
+            "required": true,
+            "schema": {
+              "description": "Permanent identifier of a community. It survives a handle change",
+              "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+              "title": "Community Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LiveRoomStart",
+                "default": {
+                  "mode": "pre_live"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostBroadcastSession"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Content too large"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Validation error"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Rate limited"
+          },
+          "502": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Upstream dependency failed"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Temporarily unavailable"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Start Room",
         "tags": [
           "Developer API"
         ]
@@ -21042,6 +21384,167 @@
           }
         ],
         "summary": "End Room",
+        "tags": [
+          "Developer API"
+        ]
+      }
+    },
+    "/v1/communities/{community_id}/live/{room_id}/host-token": {
+      "post": {
+        "description": "Mint a fresh LiveKit host streaming credential (valid for 6 hours by default; pass `tokenTtlSeconds` to\nshorten it) for the creator of this active room.\n\nCall before the first connection or after a disconnect. Returns 409 if another room replaced this one.\nKeep the response out of logs and caches.",
+        "operationId": "get_host_token",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "community_id",
+            "required": true,
+            "schema": {
+              "description": "Permanent identifier of a community. It survives a handle change",
+              "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+              "title": "Community Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "room_id",
+            "required": true,
+            "schema": {
+              "description": "Permanent, opaque identifier of a livestream, the same while live and afterwards",
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Room Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HostTokenOptions",
+                "default": {}
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostBroadcastSession"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Content too large"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Validation error"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Rate limited"
+          },
+          "502": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Upstream dependency failed"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Temporarily unavailable"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Get Host Token",
         "tags": [
           "Developer API"
         ]

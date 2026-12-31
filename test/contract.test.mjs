@@ -69,6 +69,7 @@ const examples = {
   upload_event_thumbnail: picture,
   set_scheduled_event_cover: picture,
   create_short_link: { type: "communityProfile", communityId: community },
+  live_start_room: { mode: "pre_live", title: "Soundcheck" },
   live_update_room: { title: "New title" },
   live_ai_update_moderation_settings: {
     guidelines: [
@@ -100,6 +101,7 @@ const examples = {
   live_set_open_stage: { enabled: false },
   live_change_role: { role: "host" },
   live_publish_room: { autoRecord: true },
+  live_get_host_token: {},
   live_update_qna_question: { approved: true },
   live_update_qna_stage: { phase: "voting" },
   live_start_recording: {},

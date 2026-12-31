@@ -239,7 +239,7 @@ tools:
     destructive: true
     openWorld: false
     description: Permanently delete a specific thumbnail from a past event.
-  # Live rooms. Tool names are live_ plus the operationId, and descriptions come from the API contract.
+  # Live rooms. Tool names are live_ plus the operationId.
   live_list_suggested_discussion_topics:
     method: GET
     path: /v1/communities/{community_id}/insights/suggested-discussion-topics
@@ -254,7 +254,25 @@ tools:
     access: read
     destructive: false
     openWorld: false
-    description: "Find the community's current live room, who is in it and what this connection can do there. Use the id from list_communities as community_id. Call it before any other live tool and pass the returned roomId to them as room_id. capabilities lists what you can do: each name is a live tool without its live_ prefix. Only the creator who is live in the room can control it. Reading it does not join the broadcast."
+    description: "Find the community's current live room, who is in it and what this connection can do there. Use the id from list_communities as community_id. For room-specific tools, pass the returned roomId as room_id. For each name in capabilities, add the live_ prefix to get the tool name. Only the creator who is live in the room can control it. Reading it does not join the broadcast."
+  live_start_room:
+    method: POST
+    path: /v1/communities/{community_id}/live/start
+    title: Start live room
+    access: full
+    destructive: false
+    openWorld: false
+    description: >-
+      Start a room as the authenticated creator (requires owning or managing the
+      community, plus seller approval where enforced). Use `pre_live` (the
+      default) for a private soundcheck or `live` to go live immediately. The
+      response includes `livekitUrl` and a host `token` (valid for 6 hours by
+      default; pass `tokenTtlSeconds` to shorten it) for the creator's LiveKit
+      streaming client — never log or share it. If you already own the active
+      room, retrying ignores room options and returns a fresh token for the
+      existing room; check `roomMode` and use `live_publish_room` (after
+      connecting your streaming client) or `live_update_room` to change it, or
+      `live_get_host_token` to refresh the token.
   live_get_room:
     method: GET
     path: /v1/communities/{community_id}/live/{room_id}
@@ -431,6 +449,19 @@ tools:
     access: full
     destructive: true
     openWorld: false
+  live_get_host_token:
+    method: POST
+    path: /v1/communities/{community_id}/live/{room_id}/host-token
+    title: Get live host stream token
+    access: full
+    destructive: false
+    openWorld: false
+    description: >-
+      Mint a fresh LiveKit host streaming credential (`livekitUrl` and `token`,
+      valid for 6 hours by default; pass `tokenTtlSeconds` to shorten it) so the
+      creator of this active room can connect or reconnect their streaming
+      client. Never log or share the token. Returns HTTP 409 if another room
+      replaced this one.
   live_get_front_row:
     method: GET
     path: /v1/communities/{community_id}/live/{room_id}/insights/front-row
