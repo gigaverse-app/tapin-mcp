@@ -159,7 +159,10 @@ test("HTTP checks each grant, caps scopes and never forwards the bearer", async 
     (
       await rpc(full, "tools/call", {
         name: "delete_event",
-        arguments: { community_handle: "a", event_id: "1" },
+        arguments: {
+          community_id: "0197f3c2-5a1b-7c3d-8e4f-0123456789ab",
+          event_id: "1",
+        },
       })
     ).isError,
     true,

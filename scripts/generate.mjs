@@ -109,7 +109,11 @@ function generate([name, config]) {
     )
       throw Error("Unsupported parameter schema on " + route + " " + p.name);
     params[p.in].push(p.name);
-    add(p.name, field, p.required);
+    // The API requires the idempotency key, but the connector makes one when the caller gives none.
+    if (p.in === "header") {
+      const { type, ...rest } = field;
+      add(p.name, type ? { ...rest, type: [type, "null"] } : field, false);
+    } else add(p.name, field, p.required);
   }
   if (
     JSON.stringify(
