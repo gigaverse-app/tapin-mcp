@@ -112,19 +112,21 @@ test("an invalid room start mode never reaches the API", async (t) => {
   assert.equal(calls.length, 0);
 });
 
-test("refreshing a host credential posts to the active room without a body", async (t) => {
-  const { call, calls } = await connect(t, "full", () =>
-    Response.json(hostSession),
-  );
-  const result = await call("live_get_host_token", room);
-  assert.deepEqual(result.structuredContent, hostSession);
-  assert.equal(calls.length, 1);
-  assert.equal(calls[0].method, "POST");
-  assert.equal(
-    calls[0].url,
-    `https://api.tapin.io/v1/communities/${room.community_id}/live/${room.room_id}/host-token`,
-  );
-  assert.equal(calls[0].body, null);
+test("refreshing a host credential posts to the active room with defaults or an explicit TTL", async (t) => {
+  for (const options of [{}, { tokenTtlSeconds: 900 }]) {
+    const { call, calls } = await connect(t, "full", () =>
+      Response.json(hostSession),
+    );
+    const result = await call("live_get_host_token", { ...room, ...options });
+    assert.deepEqual(result.structuredContent, hostSession);
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].method, "POST");
+    assert.equal(
+      calls[0].url,
+      `https://api.tapin.io/v1/communities/${room.community_id}/live/${room.room_id}/host-token`,
+    );
+    assert.deepEqual(await calls[0].json(), options);
+  }
 });
 
 test("read-only grants hide and deny both creator live tools", async (t) => {

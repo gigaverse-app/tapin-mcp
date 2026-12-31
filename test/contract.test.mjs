@@ -101,6 +101,7 @@ const examples = {
   live_set_open_stage: { enabled: false },
   live_change_role: { role: "host" },
   live_publish_room: { autoRecord: true },
+  live_get_host_token: {},
   live_update_qna_question: { approved: true },
   live_update_qna_stage: { phase: "voting" },
   live_start_recording: {},

@@ -723,7 +723,7 @@
             "description": "The scheduled event being hosted."
           },
           "token": {
-            "description": "Short-lived LiveKit host streaming credential. Never log or cache it.",
+            "description": "LiveKit host streaming credential. Never log or cache it.",
             "minLength": 1,
             "title": "Token",
             "type": "string"
@@ -4055,7 +4055,7 @@
         "type": "object"
       },
       "HostBroadcastSession": {
-        "description": "Short-lived LiveKit host streaming credential for the room creator alone.",
+        "description": "LiveKit host streaming credential for the room creator alone.",
         "properties": {
           "expiresAt": {
             "description": "When the token expires. Request a fresh token to reconnect.",
@@ -4096,7 +4096,7 @@
             "description": "Attached scheduled event ID, or null for an ad-hoc room."
           },
           "token": {
-            "description": "Short-lived LiveKit host streaming credential. Never log or cache it.",
+            "description": "LiveKit host streaming credential. Never log or cache it.",
             "minLength": 1,
             "title": "Token",
             "type": "string"
@@ -5160,6 +5160,20 @@
             ],
             "description": "Initial room title, when set.",
             "title": "Title"
+          },
+          "tokenTtlSeconds": {
+            "anyOf": [
+              {
+                "maximum": 21600,
+                "minimum": 60,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional lifetime for the LiveKit host token in seconds (60 to 21600). Omit for the 6-hour default.",
+            "title": "Tokenttlseconds"
           }
         },
         "title": "LiveRoomStart",
@@ -12983,6 +12997,28 @@
         ],
         "title": "WidgetPinResult",
         "type": "object"
+      },
+      "HostTokenOptions": {
+        "additionalProperties": false,
+        "description": "Optional lifetime override for a creator's LiveKit host streaming credential.",
+        "properties": {
+          "tokenTtlSeconds": {
+            "anyOf": [
+              {
+                "maximum": 21600,
+                "minimum": 60,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional lifetime for the LiveKit host token in seconds (60 to 21600). Omit for the 6-hour default.",
+            "title": "Tokenttlseconds"
+          }
+        },
+        "title": "HostTokenOptions",
+        "type": "object"
       }
     },
     "securitySchemes": {
@@ -17067,7 +17103,7 @@
     },
     "/v1/communities/{community_id}/live/start": {
       "post": {
-        "description": "Start a room as the authenticated creator, privately (`pre_live`) by default or immediately with `mode: live`.\n\nThe key owner must personally own or manage the community and pass seller approval where enforced. Use\n`livekitUrl` and the short-lived (15-minute) `token` to stream audio and video as the creator. If you already\nown the active room, retrying ignores request options (`mode`, `title`, stage and recording settings) and\nreturns a fresh token for the existing room; check `roomMode` and use `publish` or `PATCH` to change it.\nKeep the response out of logs and caches.",
+        "description": "Start a room as the authenticated creator, privately (`pre_live`) by default or immediately with `mode: live`.\n\nThe key owner must personally own or manage the community and pass seller approval where enforced. Use\n`livekitUrl` and `token` (valid for 6 hours by default; pass `tokenTtlSeconds` to shorten it) to stream audio\nand video as the creator. If you already own the active room, retrying ignores room options (`mode`, `title`,\nstage and recording settings) and returns a fresh token for the existing room; check `roomMode` and use\n`publish` or `PATCH` to change it. Keep the response out of logs and caches.",
         "operationId": "start_room",
         "parameters": [
           {
@@ -21355,7 +21391,7 @@
     },
     "/v1/communities/{community_id}/live/{room_id}/host-token": {
       "post": {
-        "description": "Mint a fresh short-lived (15-minute) LiveKit host streaming credential for the creator of this active room.\n\nCall before the first connection or after a disconnect. Returns 409 if another room replaced this one.\nKeep the response out of logs and caches.",
+        "description": "Mint a fresh LiveKit host streaming credential (valid for 6 hours by default; pass `tokenTtlSeconds` to\nshorten it) for the creator of this active room.\n\nCall before the first connection or after a disconnect. Returns 409 if another room replaced this one.\nKeep the response out of logs and caches.",
         "operationId": "get_host_token",
         "parameters": [
           {
@@ -21381,6 +21417,16 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HostTokenOptions",
+                "default": {}
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "content": {

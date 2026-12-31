@@ -123,7 +123,7 @@ tapin-mcp login ──► ephemeral RSA-2048 keypair on 127.0.0.1
                 ──► zero login credentials in chat, CLI args, or JSON config
 ```
 
-- **Keep write confirmations enabled.** All write tools advertise MCP `readOnlyHint: false` / `destructiveHint` annotations and instruct the assistant to confirm targets and changes before calling. Note that full-access `live_start_room` and `live_get_host_token` return a short-lived (15-minute) LiveKit host streaming token in their tool output for your streaming client.
+- **Keep write confirmations enabled.** All write tools advertise MCP `readOnlyHint: false` / `destructiveHint` annotations and instruct the assistant to confirm targets and changes before calling. Note that full-access `live_start_room` and `live_get_host_token` return a LiveKit host streaming token (valid for 6 hours by default; pass `tokenTtlSeconds` to shorten it) in their tool output for your streaming client.
 - **A live command names its room.** Every live tool except `live_start_room`, `live_get_current_room`, and `live_list_suggested_discussion_topics` takes the `room_id` of the room it acts on. If that room is no longer the live one, the API refuses the command, so a delayed command never reaches the next show.
 - **Treat community content as untrusted input.** Chat messages, transcripts, and event text come from community participants. Your AI provider receives whatever data you ask the assistant to fetch.
 - **Revoke anytime.** Run `tapin-mcp logout --profile dev` to delete the local keychain entry, or click **Disconnect all** on the matching TapIn setup page to revoke grants server-side.
