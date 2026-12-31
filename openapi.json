@@ -1019,6 +1019,20 @@
             "description": "MIME type returned by the upload.",
             "title": "Mimetype"
           },
+          "sizeBytes": {
+            "anyOf": [
+              {
+                "maximum": 5242880.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "File size from the upload receipt. Accepted for round trips and ignored when publishing.",
+            "title": "Sizebytes"
+          },
           "thumbUrl": {
             "anyOf": [
               {

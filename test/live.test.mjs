@@ -258,7 +258,15 @@ test("local GIF upload requires an explicit directory and never transmits the fi
   const name = "live_upload_chat_attachment";
   assert.equal((await hosted.call(name, { ...room, filePath })).isError, true);
   assert.equal(hosted.calls.length, 0);
-  const local = await connect(t, undefined, {
+  const attachment = {
+    type: "image",
+    title: "party.gif",
+    mimeType: "image/gif",
+    sizeBytes: bytes.length,
+    imageUrl: "https://us-east.stream-io-cdn.com/images/party.gif",
+    assetUrl: "https://us-east.stream-io-cdn.com/images/party.gif",
+  };
+  const local = await connect(t, () => Response.json(attachment), {
     localFiles: true,
     attachmentDirectories: [directory],
   });
@@ -270,6 +278,12 @@ test("local GIF upload requires an explicit directory and never transmits the fi
   assert.match(payload.filename, /\.gif$/);
   assert.ok(!JSON.stringify(payload).includes(directory));
   assert.ok(!("filePath" in payload));
+  const sent = await local.call("live_send_chat", {
+    ...room,
+    attachments: [result.structuredContent],
+  });
+  assert.ok(!sent.isError, JSON.stringify(sent.content));
+  assert.deepEqual((await local.calls[1].json()).attachments, [attachment]);
 });
 
 test("schema-aware clients accept compact chat receipts", async (t) => {
