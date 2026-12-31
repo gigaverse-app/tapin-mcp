@@ -218,7 +218,9 @@ function generate([name, config]) {
         ? "json"
         : response?.["text/vtt"]
           ? "vtt"
-          : null;
+          : response?.["image/jpeg"]
+            ? "image"
+            : null;
   if (!result) throw Error("Unsupported response " + route);
   let description = config.description || op.description || title + ".";
   if (properties.cursor)

@@ -20,7 +20,7 @@
   <p>
     <a href="#quick-start">Quick Start</a> &nbsp;&middot;&nbsp;
     <a href="#what-you-can-ask">Examples</a> &nbsp;&middot;&nbsp;
-    <a href="#available-tools">102 Tools</a> &nbsp;&middot;&nbsp;
+    <a href="#available-tools">106 Tools</a> &nbsp;&middot;&nbsp;
     <a href="#access-levels--security">Security</a> &nbsp;&middot;&nbsp;
     <a href="#cli-reference">CLI</a> &nbsp;&middot;&nbsp;
     <a href="#embedding--hosting">SDK</a>
@@ -111,8 +111,8 @@ You choose the access level when approving the connection in your browser. You c
 
 | Access level | Tools | Capabilities |
 | :--- | ---: | :--- |
-| **Read-only** | `43` | Read communities, past & scheduled events, recaps, chapters, clips, soundbites, recordings, chat, transcripts, members, participants, registrations & ticket holders, plus inspect active live rooms (participants, chat, widgets & widget history, Q&A, showcase, AI settings, transcript & suggested topics) |
-| **Full** | `102` | Everything in Read-only, plus create short links, schedule/edit/cancel events, upload/select/delete thumbnails & covers, delete past events, and control active live sessions (stage, moderation, roles, settings, recording, RTMP, chat, widgets, Q&A, showcase & AI settings) |
+| **Read-only** | `45` | Read communities, past & scheduled events, recaps, chapters, clips, soundbites, recordings, chat, transcripts, members, participants, registrations & ticket holders, plus inspect active live rooms (participants, chat, widgets & widget history, Q&A, showcase, AI settings, transcript & suggested topics) |
+| **Full** | `106` | Everything in Read-only, plus create short links, schedule/edit/cancel events, upload/select/delete thumbnails & covers, delete past events, and control active live sessions (stage, moderation, roles, settings, recording, RTMP, chat, widgets, Q&A, showcase & AI settings) |
 
 ### How authentication stays safe
 
@@ -142,6 +142,10 @@ API tools map to approved operations in [`mcp-config.yaml`](mcp-config.yaml) and
 
 Chat reads omit large media links and empty fields. Sends and edits return short receipts. Pass `full: true` for the complete response. On a shared account, set `assistant` on chat writes or widget publication to label the content. Recognized client names can supply the label automatically. Permissions still come from the signed-in account.
 
+### See the room
+
+`live_get_stage_picture` returns a picture of the stage as viewers see it, cards included, and says when it was taken. The room must be recording. `live_get_camera_video` returns a short-lived link to the last stored video of one person’s camera, which can be minutes old.
+
 ### Share and read images
 
 Use `live_upload_chat_attachment` with a public HTTPS `sourceUrl` for a JPEG, PNG, WebP or GIF up to 5 MiB. Local stdio users can set `TAPIN_ATTACHMENT_DIRS` to allowed directories separated by the platform path delimiter, restart the connector, and pass an absolute `filePath`. Hosted connections cannot read local files and may restrict remote media hosts. The original `contentBase64` input is also supported. Choose one source and pass the returned attachment to `live_send_chat`.
@@ -149,7 +153,7 @@ Use `live_upload_chat_attachment` with a public HTTPS `sourceUrl` for a JPEG, PN
 Use `live_get_chat_image` with the room identifiers, `message_id` and a zero-based `attachment_index` to read one image. The connector rechecks message access and returns the original image from a trusted media host. GIF playback depends on the client.
 
 <details open>
-<summary><strong>Live rooms: read (26 tools)</strong></summary>
+<summary><strong>Live rooms: read (28 tools)</strong></summary>
 
 Pass the community’s `id` from `list_communities` as `community_id` to `live_get_current_room`. Pass the `roomId` it returns as `room_id` to the other live tools. Its `capabilities` list what you can do in the room.
 
@@ -157,14 +161,14 @@ Pass the community’s `id` from `list_communities` as `community_id` to `live_g
 | :--- | :--- |
 | **Room & people** | `live_find_my_rooms`, `live_get_current_room`, `live_get_room`, `live_list_participants`, `live_list_invites`, `live_list_room_roles`, `live_list_rtmp_settings` |
 | **Chat & transcript** | `live_wait_for_activity`, `live_get_chat_image`, `live_get_chat`, `live_get_message`, `live_get_thread_replies`, `live_get_pinned_messages`, `live_search_chat`, `live_get_transcript` |
-| **Stage** | `live_list_widgets`, `live_get_qna`, `live_list_qna`, `live_get_showcase`, `live_get_showcase_product` |
+| **Stage** | `live_get_stage_picture`, `live_get_camera_video`, `live_list_widgets`, `live_get_qna`, `live_list_qna`, `live_get_showcase`, `live_get_showcase_product` |
 | **What AI already found** | `live_get_top_messages`, `live_get_front_row`, `live_get_video_moderation`, `live_list_suggested_discussion_topics` |
 | **AI settings** | `live_ai_get_widget_settings`, `live_ai_get_moderation_settings` |
 
 </details>
 
 <details>
-<summary><strong>Live rooms: full access (46 write tools)</strong></summary>
+<summary><strong>Live rooms: full access (48 write tools)</strong></summary>
 
 | Category | Tools |
 | :--- | :--- |
@@ -172,12 +176,12 @@ Pass the community’s `id` from `list_communities` as `community_id` to `live_g
 | **People** | `live_invite_to_stage`, `live_cancel_stage_invitation`, `live_approve_stage_request`, `live_decline_stage_request`, `live_remove_from_stage`, `live_mute_participant`, `live_mute_chat`, `live_unmute_chat`, `live_add_host`, `live_remove_host`, `live_change_role`, `live_remove_participant` |
 | **Chat** | `live_send_chat`, `live_upload_chat_attachment`, `live_edit_message`, `live_delete_message`, `live_heart_message`, `live_unheart_message`, `live_pin_message`, `live_unpin_message`, `live_feature_message`, `live_unfeature_message` |
 | **Stage** | `live_publish_widget`, `live_pin_widget`, `live_unpin_widget`, `live_dismiss_widget`, `live_set_widget_expiry`, `live_reopen_poll`, `live_update_qna_question`, `live_update_qna_stage`, `live_activate_showcase_item`, `live_deactivate_showcase_item` |
-| **AI** | `live_ai_generate_widget`, `live_ai_update_widget_settings`, `live_ai_draft_moderation_settings`, `live_ai_update_moderation_settings` |
+| **AI** | `live_ai_generate_widget`, `live_ai_generate_speech`, `live_stop_speech`, `live_ai_update_widget_settings`, `live_ai_draft_moderation_settings`, `live_ai_update_moderation_settings` |
 
 </details>
 
 > **Good to know**
-> - **`live_ai_*` tools are the only ones that run AI or change how it behaves.** `live_ai_generate_widget` runs AI and puts the card on stage. `live_ai_draft_moderation_settings` runs AI and returns the rules for you to review. The `settings` tools change what AI does later.
+> - **`live_ai_*` tools are the only ones that run AI or change how it behaves.** `live_ai_generate_widget` runs AI and puts the card on stage. `live_ai_generate_speech` says your words aloud in the room as “TapIn AI”, and `live_stop_speech` silences it. `live_ai_draft_moderation_settings` runs AI and returns the rules for you to review. The `settings` tools change what AI does later.
 > - **`live_publish_widget` puts up a card you wrote.** Its `widget.type` chooses a poll, quote, sports card or product.
 > - **Giving someone the mic** is `live_invite_to_stage`: the person accepts on their own device. `live_remove_from_stage` takes it back. Only the person can unmute their own microphone.
 > - **Reply with `replyTo`.** It quotes a message. Thread replies (`parentId`) work only in rooms that allow them.
@@ -264,7 +268,7 @@ tapin-mcp [command] [options]
 | Flag | Description |
 | :--- | :--- |
 | `--profile <prd\|stg\|dev>` | TapIn environment to target (default: `prd`) |
-| `--access <read-only\|full>` | Restrict the exposed tool catalog (`read-only`: 43 tools, `full`: 102 tools) |
+| `--access <read-only\|full>` | Restrict the exposed tool catalog (`read-only`: 45 tools, `full`: 106 tools) |
 | `--pat` | Authenticate using `TAPIN_API_KEY_FILE` (or `TAPIN_API_KEY`) instead of OS keychain |
 | `-v`, `--version` | Print the installed version |
 | `-h`, `--help` | Show CLI usage and examples |

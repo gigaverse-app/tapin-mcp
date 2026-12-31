@@ -314,6 +314,20 @@ tools:
     destructive: false
     openWorld: false
     bodyField: widget
+  live_ai_generate_speech:
+    method: POST
+    path: /v1/communities/{community_id}/live/{room_id}/ai/speech/generate
+    title: Speak in the room
+    access: full
+    destructive: false
+    openWorld: false
+  live_stop_speech:
+    method: DELETE
+    path: /v1/communities/{community_id}/live/{room_id}/speech
+    title: Silence the AI voice
+    access: full
+    destructive: false
+    openWorld: false
   live_ai_get_widget_settings:
     method: GET
     path: /v1/communities/{community_id}/live/{room_id}/ai/widgets/settings
@@ -451,6 +465,20 @@ tools:
     method: GET
     path: /v1/communities/{community_id}/live/{room_id}/insights/front-row
     title: Get front row
+    access: read
+    destructive: false
+    openWorld: false
+  live_get_stage_picture:
+    method: GET
+    path: /v1/communities/{community_id}/live/{room_id}/stage/picture
+    title: See the stage
+    access: read
+    destructive: false
+    openWorld: false
+  live_get_camera_video:
+    method: GET
+    path: /v1/communities/{community_id}/live/{room_id}/participants/{user_id}/camera-video
+    title: Get camera video
     access: read
     destructive: false
     openWorld: false
