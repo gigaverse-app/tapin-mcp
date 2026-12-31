@@ -7,7 +7,14 @@ import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { createServer } from "../dist/index.js";
 import { parseCode, resolveAccess, readPat } from "../dist/credentials.js";
 
-const event = { community_handle: "team", event_id: "123" };
+const community = "0197f3c2-5a1b-7c3d-8e4f-0123456789ab";
+const event = { community_id: community, event_id: "123" };
+const scheduledEvent = { community_id: community, scheduled_event_id: "123" };
+const uploadTargets = {
+  upload_event_thumbnail: event,
+  set_scheduled_event_cover: scheduledEvent,
+};
+const uploads = Object.keys(uploadTargets);
 const schedule = {
   title: "Event",
   startTime: "2027-01-01T12:00:00Z",
@@ -55,7 +62,7 @@ test("read-only grants hide and deny writes even if the client cached a full cat
   assert.equal(
     (
       await call("live_invite_to_stage", {
-        community_handle: "team",
+        community_id: community,
         room_id: "uid_1",
         user_id: "22222222-2222-4222-8222-222222222222",
       })
@@ -63,6 +70,28 @@ test("read-only grants hide and deny writes even if the client cached a full cat
     true,
   );
   assert.equal(calls.length, 0);
+});
+test("live discovery uses the permanent community ID even when the handle changes", async (t) => {
+  const { call, calls } = await connect(t, "full", () =>
+    Response.json({
+      roomId: "room",
+      community: { id: community, handle: "new_name" },
+      readOnly: false,
+    }),
+  );
+  const lookup = "live_get_current_room";
+  for (const args of [
+    { community_handle: "old_name" },
+    { community_id: "old_name" },
+  ])
+    assert.equal((await call(lookup, args)).isError, true);
+  assert.equal(calls.length, 0);
+  const result = await call(lookup, { community_id: community });
+  assert.equal(result.structuredContent.roomId, "room");
+  assert.equal(
+    calls[0].url,
+    `https://api.tapin.io/v1/communities/${community}/live`,
+  );
 });
 test("full catalog, encoded cursor, safe path and request headers", async (t) => {
   const { client, call, calls } = await connect(t);
@@ -75,7 +104,7 @@ test("full catalog, encoded cursor, safe path and request headers", async (t) =>
   assert.deepEqual(
     (
       await call("list_events", {
-        community_handle: "my team",
+        community_id: community,
         cursor: "a+b&=?",
         limit: 1,
       })
@@ -84,7 +113,7 @@ test("full catalog, encoded cursor, safe path and request headers", async (t) =>
   );
   assert.equal(
     calls[0].url,
-    "https://api.tapin.io/v1/communities/my%20team/events?cursor=a%2Bb%26%3D%3F&limit=1",
+    `https://api.tapin.io/v1/communities/${community}/events?cursor=a%2Bb%26%3D%3F&limit=1`,
   );
   assert.equal(calls[0].headers.get("authorization"), "Api-Key fake-key");
   for (const args of [
@@ -93,12 +122,36 @@ test("full catalog, encoded cursor, safe path and request headers", async (t) =>
     { authorization: "replace" },
   ])
     assert.equal((await call("list_communities", args)).isError, true);
-  for (const id of ["..", "a/b", ""])
+  for (const id of ["..", "a/b", "", "a b?"])
     assert.equal(
       (await call("delete_event", { ...event, event_id: id })).isError,
       true,
     );
   assert.equal(calls.length, 1);
+  await call("live_get_thread_replies", {
+    community_id: community,
+    room_id: "room",
+    message_id: "chat:42",
+  });
+  assert.equal(
+    calls[1].url,
+    `https://api.tapin.io/v1/communities/${community}/live/room/chat/messages/chat%3A42/replies`,
+  );
+});
+test("a community handle or a mismatched event ID never reaches the API", async (t) => {
+  const { call, calls } = await connect(t);
+  for (const [name, args] of [
+    ["list_events", { community_id: "acme_football" }],
+    ["list_events", { community_handle: "acme_football" }],
+    ["get_scheduled_event", event],
+    ["get_event", scheduledEvent],
+    [
+      "create_short_link",
+      { type: "communityProfile", communityId: "acme_football" },
+    ],
+  ])
+    assert.equal((await call(name, args)).isError, true, name);
+  assert.equal(calls.length, 0);
 });
 test("JSON preserves explicit null, omits absent PATCH fields and separates request headers", async (t) => {
   const { call, calls } = await connect(t);
@@ -107,23 +160,23 @@ test("JSON preserves explicit null, omits absent PATCH fields and separates requ
   assert.deepEqual(await calls[0].json(), { description: null });
   await call("create_scheduled_event", {
     ...schedule,
-    community_handle: "team",
+    community_id: community,
     "Idempotency-Key": "key",
   });
   assert.equal(calls[1].headers.get("idempotency-key"), "key");
   assert.deepEqual(await calls[1].json(), schedule);
   await call("create_short_link", {
-    communityHandle: "team",
+    communityId: community,
     type: "communityProfile",
   });
   assert.deepEqual(await calls[2].json(), {
-    communityHandle: "team",
+    communityId: community,
     type: "communityProfile",
   });
   assert.equal(
     (
       await call("create_short_link", {
-        communityHandle: "team",
+        communityId: community,
         type: "communityEvent",
       })
     ).isError,
@@ -133,22 +186,26 @@ test("JSON preserves explicit null, omits absent PATCH fields and separates requ
     (
       await call("create_scheduled_event", {
         ...schedule,
-        community_handle: "team",
+        community_id: community,
         "Idempotency-Key": "bad\r\nkey",
       })
     ).isError,
     true,
   );
   assert.equal(
-    (await call("update_scheduled_event", { ...event, maxAttendees: 2001 }))
-      .isError,
+    (
+      await call("update_scheduled_event", {
+        ...scheduledEvent,
+        maxAttendees: 2001,
+      })
+    ).isError,
     true,
   );
   assert.equal(calls.length, 3);
 });
 test("scheduling sends a fresh idempotency key when the caller gives none", async (t) => {
   const { call, calls } = await connect(t);
-  const args = { ...schedule, community_handle: "team" };
+  const args = { ...schedule, community_id: community };
   await call("create_scheduled_event", args);
   await call("create_scheduled_event", { ...args, "Idempotency-Key": null });
   const keys = calls.map((x) => x.headers.get("idempotency-key"));
@@ -164,7 +221,7 @@ test("multipart uploads only accept inline image data", async (t) => {
     ["upload_event_thumbnail", "/9j/", "image/jpeg"],
     ["set_scheduled_event_cover", "iVBORw0KGgo=", "image/png"],
   ]) {
-    await call(name, { ...event, picture });
+    await call(name, { ...uploadTargets[name], picture });
     const file = (await calls.at(-1).formData()).get("picture");
     assert.equal(file.type, type);
     assert.equal(
@@ -184,7 +241,6 @@ test("multipart uploads only accept inline image data", async (t) => {
     );
   assert.equal(calls.length, 2);
 });
-const uploads = ["upload_event_thumbnail", "set_scheduled_event_cover"];
 test("a local connector uploads the image file at a path", async (t) => {
   const respond = (request) =>
     Response.json(
@@ -210,7 +266,9 @@ test("a local connector uploads the image file at a path", async (t) => {
     // The content decides the type, whatever the file is called.
     const picture_path = join(dir, name + ".image");
     await writeFile(picture_path, Buffer.from(hex, "hex"));
-    assert.ok(!(await call(name, { ...event, picture_path })).isError);
+    assert.ok(
+      !(await call(name, { ...uploadTargets[name], picture_path })).isError,
+    );
     const file = (await calls.at(-1).formData()).get("picture");
     assert.equal(file.type, type);
     assert.equal(Buffer.from(await file.arrayBuffer()).toString("hex"), hex);
@@ -257,7 +315,12 @@ test("a hosted connector never reads a file path", async (t) => {
     const { properties } = tools.find((tool) => tool.name === name).inputSchema;
     assert.ok("picture" in properties && !("picture_path" in properties));
     assert.equal(
-      (await call(name, { ...event, picture_path: process.execPath })).isError,
+      (
+        await call(name, {
+          ...uploadTargets[name],
+          picture_path: process.execPath,
+        })
+      ).isError,
       true,
     );
   }

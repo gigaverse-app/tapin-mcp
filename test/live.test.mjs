@@ -3,7 +3,10 @@ import assert from "node:assert/strict";
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { createServer } from "../dist/index.js";
 
-const room = { community_handle: "team", room_id: "room" };
+const room = {
+  community_id: "0197f3c2-5a1b-7c3d-8e4f-0123456789ab",
+  room_id: "room",
+};
 async function connect(t, respond = () => Response.json({ items: [] })) {
   const calls = [];
   const [local, remote] = InMemoryTransport.createLinkedPair();
@@ -65,7 +68,7 @@ test("a list filter becomes one query value per item", async (t) => {
   });
   assert.equal(
     calls[0].url,
-    "https://api.tapin.io/v1/communities/team/live/room/widgets?includeHistory=false&widgetTypes=poll&widgetTypes=showcase",
+    `https://api.tapin.io/v1/communities/${room.community_id}/live/room/widgets?includeHistory=false&widgetTypes=poll&widgetTypes=showcase`,
   );
   assert.equal(
     (await call("live_list_widgets", { ...room, widgetTypes: ["unknown"] }))

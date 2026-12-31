@@ -116,7 +116,7 @@ export async function invoke(
     delete fields[name];
   }
   for (const name of params.header) {
-    // The API rejects the request without a key.
+    // The API rejects the request without a key, so make one when the caller gives none.
     const value = String(fields[name] ?? randomUUID());
     const trimmed = value.trim();
     if (!/^[ -~]+$/.test(value) || !trimmed || trimmed.length > 255)

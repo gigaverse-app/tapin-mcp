@@ -58,6 +58,7 @@ const scheduled = {
   endTime: "2027-01-01T13:00:00Z",
   timezone: "UTC",
 };
+const community = "0197f3c2-5a1b-7c3d-8e4f-0123456789ab";
 const picture = { picture: "iVBORw0KGgo=" };
 const examples = {
   create_scheduled_event: scheduled,
@@ -67,7 +68,7 @@ const examples = {
   choose_event_thumbnail: { thumbnailId: "choice" },
   upload_event_thumbnail: picture,
   set_scheduled_event_cover: picture,
-  create_short_link: { type: "communityProfile", communityHandle: "owner" },
+  create_short_link: { type: "communityProfile", communityId: community },
   live_update_room: { title: "New title" },
   live_ai_update_moderation_settings: {
     guidelines: [
@@ -137,8 +138,9 @@ test("every approved operation maps to one upstream request with the documented 
     await server.close();
   });
   const values = {
-    community_handle: "owner",
+    community_id: community,
     event_id: "sample",
+    scheduled_event_id: "planned",
     thumbnail_id: "image",
     room_id: "room",
     message_id: "message",

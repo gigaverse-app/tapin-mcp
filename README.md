@@ -20,7 +20,7 @@
   <p>
     <a href="#quick-start">Quick Start</a> &nbsp;&middot;&nbsp;
     <a href="#what-you-can-ask">Examples</a> &nbsp;&middot;&nbsp;
-    <a href="#available-tools">101 Tools</a> &nbsp;&middot;&nbsp;
+    <a href="#available-tools">99 Tools</a> &nbsp;&middot;&nbsp;
     <a href="#access-levels--security">Security</a> &nbsp;&middot;&nbsp;
     <a href="#cli-reference">CLI</a> &nbsp;&middot;&nbsp;
     <a href="#embedding--hosting">SDK</a>
@@ -137,7 +137,7 @@ Every tool maps 1-to-1 to an approved operation in [`mcp-config.yaml`](mcp-confi
 <details open>
 <summary><strong>Live rooms: read (23 tools)</strong></summary>
 
-Call `live_get_current_room` first. Pass the `roomId` it returns as `room_id` to the other live tools. Its `capabilities` list what you can do in the room.
+Pass the community’s `id` from `list_communities` as `community_id` to `live_get_current_room`. Pass the `roomId` it returns as `room_id` to the other live tools. Its `capabilities` list what you can do in the room.
 
 | Category | Tools |
 | :--- | :--- |
@@ -168,12 +168,14 @@ Call `live_get_current_room` first. Pass the `roomId` it returns as `room_id` to
 > - **Giving someone the mic** is `live_invite_to_stage`: the person accepts on their own device. `live_remove_from_stage` takes it back. Only the person can unmute their own microphone.
 > - **Reply with `replyTo`.** It quotes a message. Thread replies (`parentId`) work only in rooms that allow them.
 
+Tools take permanent IDs, never names: `community_id` from `list_communities`, `event_id` from `list_events` and `scheduled_event_id` from `list_scheduled_events`. Results show the current handle beside the ID, because a community or a person can change it.
+
 <details open>
 <summary><strong>Communities &amp; Members (2 read-only tools)</strong></summary>
 
 | Tool | Access | Description |
 | :--- | :---: | :--- |
-| `list_communities` | Read | Find the community handles available to this connection |
+| `list_communities` | Read | List the available communities, with their IDs and handles |
 | `list_members` | Read | List members belonging to a community |
 
 </details>
@@ -183,7 +185,7 @@ Call `live_get_current_room` first. Pass the `roomId` it returns as `room_id` to
 
 | Tool | Access | Description |
 | :--- | :---: | :--- |
-| `list_events` | Read | Find past events by community handle |
+| `list_events` | Read | Find past events in a community |
 | `get_event` | Read | Get metadata, timing, status, and summary details for a past event |
 | `get_event_recap` | Read | Get the AI-generated recap, key moments, and takeaways |
 | `list_event_chapters` | Read | List timestamped topic chapters generated for an event |
@@ -248,7 +250,7 @@ tapin-mcp [command] [options]
 | Flag | Description |
 | :--- | :--- |
 | `--profile <prd\|stg\|dev>` | TapIn environment to target (default: `prd`) |
-| `--access <read-only\|full>` | Restrict the exposed tool catalog (`read-only`: 39 tools, `full`: 101 tools) |
+| `--access <read-only\|full>` | Restrict the exposed tool catalog (`read-only`: 40 tools, `full`: 99 tools) |
 | `--pat` | Authenticate using `TAPIN_API_KEY_FILE` (or `TAPIN_API_KEY`) instead of OS keychain |
 | `-v`, `--version` | Print the installed version |
 | `-h`, `--help` | Show CLI usage and examples |
