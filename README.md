@@ -111,8 +111,8 @@ You choose the access level when approving the connection in your browser. You c
 
 | Access level | Tools | Capabilities |
 | :--- | ---: | :--- |
-| **Read-only** | `39` | Read communities, past & scheduled events, recaps, chapters, clips, soundbites, recordings, chat, transcripts, members, participants, registrations & ticket holders, plus inspect active live rooms (participants, chat, widgets & widget history, Q&A, showcase, AI controls, live transcript & guidelines) |
-| **Full** | `101` | Everything in Read-only, plus create short links, schedule/edit/cancel events, upload/select/delete thumbnails & covers, delete past events, and control active live sessions (stage, moderation, roles, settings, recording, RTMP, chat, unified widgets, polls, fact-check, Q&A, showcase, AI controls & guidelines) |
+| **Read-only** | `40` | Read communities, past & scheduled events, recaps, chapters, clips, soundbites, recordings, chat, transcripts, members, participants, registrations & ticket holders, plus inspect active live rooms (participants, chat, widgets & widget history, Q&A, showcase, AI settings, transcript & suggested topics) |
+| **Full** | `99` | Everything in Read-only, plus create short links, schedule/edit/cancel events, upload/select/delete thumbnails & covers, delete past events, and control active live sessions (stage, moderation, roles, settings, recording, RTMP, chat, widgets, Q&A, showcase & AI settings) |
 
 ### How authentication stays safe
 
@@ -124,7 +124,7 @@ tapin-mcp login ──► ephemeral RSA-2048 keypair on 127.0.0.1
 ```
 
 - **Keep write confirmations enabled.** All write tools advertise MCP `readOnlyHint: false` / `destructiveHint` annotations and instruct the assistant to confirm targets and changes before calling.
-- **Exact live room binding.** Live session controller tools require the exact `roomId` returned by `live_get_controller` and refuse stale or rolled-over rooms without publishing media, joining the room as a second presence, or returning media/chat tokens.
+- **A live command names its room.** Every live tool except `live_get_current_room` and `live_list_suggested_discussion_topics` takes the `room_id` of the room it acts on. If that room is no longer the live one, the API refuses the command, so a delayed command never reaches the next show.
 - **Treat community content as untrusted input.** Chat messages, transcripts, and event text come from community participants. Your AI provider receives whatever data you ask the assistant to fetch.
 - **Revoke anytime.** Run `tapin-mcp logout --profile dev` to delete the local keychain entry, or click **Disconnect all** on the matching TapIn setup page to revoke grants server-side.
 
@@ -132,42 +132,41 @@ tapin-mcp login ──► ephemeral RSA-2048 keypair on 127.0.0.1
 
 ## Available Tools
 
-Community, event, and scheduling tools map 1-to-1 to explicitly approved operations in [`mcp-config.yaml`](mcp-config.yaml) and are validated against [`openapi.json`](openapi.json) at build time. Live session controller tools (`live_*`) are strictly allowlisted with Zod schemas over `GET`/`POST /v1/communities/{community_handle}/controller`. Unlisted routes and arbitrary operations are never exposed.
+Every tool maps 1-to-1 to an approved operation in [`mcp-config.yaml`](mcp-config.yaml) and is generated from [`openapi.json`](openapi.json) at build time. Unlisted routes are never exposed.
 
 <details open>
-<summary><strong>Live Session Controller — Read-only (22 tools)</strong></summary>
+<summary><strong>Live rooms: read (23 tools)</strong></summary>
 
-Call `live_get_controller` first to inspect the active live room and obtain its exact `roomId` and `capabilities`. Every other `live_*` tool requires that exact `roomId`.
+Call `live_get_current_room` first. Pass the `roomId` it returns as `room_id` to the other live tools. Its `capabilities` list what you can do in the room.
 
 | Category | Tools |
 | :--- | :--- |
-| **Discovery & Room** | `live_get_controller`, `live_list_participants`, `live_list_invites`, `live_list_rtmp_settings`, `live_list_room_roles` |
-| **Live Chat** | `live_get_chat`, `live_get_message`, `live_get_thread_replies`, `live_get_top_messages`, `live_get_pinned_messages`, `live_search_chat` |
-| **Widgets & Live AI** | `live_list_widgets`, `live_get_transcript`, `live_get_ai_controls`, `live_get_guidelines` |
-| **Q&A, Showcase & Audience** | `live_list_qna`, `live_get_qna`, `live_get_showcase`, `live_get_showcase_product`, `live_get_front_row`, `live_list_topics`, `live_get_video_moderation` |
+| **Room & people** | `live_get_current_room`, `live_get_room`, `live_list_participants`, `live_list_invites`, `live_list_room_roles`, `live_list_rtmp_settings` |
+| **Chat & transcript** | `live_get_chat`, `live_get_message`, `live_get_thread_replies`, `live_get_pinned_messages`, `live_search_chat`, `live_get_transcript` |
+| **Stage** | `live_list_widgets`, `live_get_qna`, `live_list_qna`, `live_get_showcase`, `live_get_showcase_product` |
+| **What AI already found** | `live_get_top_messages`, `live_get_front_row`, `live_get_video_moderation`, `live_list_suggested_discussion_topics` |
+| **AI settings** | `live_ai_get_widget_settings`, `live_ai_get_moderation_settings` |
 
 </details>
 
 <details>
-<summary><strong>Live Session Controller — Full Access (49 write tools)</strong></summary>
-
-All live write tools are hidden and refused for read-only grants. Destructive actions (`live_remove_from_stage`, `live_remove_participant`, `live_remove_host`, `live_stop_rtmp`, `live_end_room`, `live_delete_message`, `live_dismiss_widget`) advertise `destructiveHint: true`.
+<summary><strong>Live rooms: full access (46 write tools)</strong></summary>
 
 | Category | Tools |
 | :--- | :--- |
-| **Stage & Participants** | `live_invite_to_stage`, `live_cancel_stage_invitation`, `live_approve_stage_request`, `live_decline_stage_request`, `live_remove_from_stage`, `live_mute_participant`, `live_remove_participant`, `live_mute_chat`, `live_unmute_chat`, `live_add_host`, `live_remove_host`, `live_change_role` |
-| **Room Settings, Recording, RTMP & Lifecycle** | `live_set_open_stage`, `live_set_anonymous_viewing`, `live_update_room`, `live_start_recording`, `live_set_recording_visibility`, `live_start_rtmp`, `live_stop_rtmp`, `live_invite_members`, `live_publish_room`, `live_end_room` |
-| **Live Chat & Moderation** | `live_send_chat`, `live_upload_chat_attachment`, `live_edit_message`, `live_delete_message`, `live_flag_message`, `live_heart_message`, `live_unheart_message`, `live_pin_message`, `live_unpin_message`, `live_feature_message`, `live_unfeature_message` |
-| **Widgets, Polls & Fact-Check** | `live_publish_widget`, `live_pin_widget`, `live_unpin_widget`, `live_dismiss_widget`, `live_set_widget_expiry`, `live_generate_poll`, `live_reopen_poll`, `live_fact_check` |
-| **Q&A, Showcase, AI Controls & Guidelines** | `live_update_qna_question`, `live_update_qna_stage`, `live_activate_showcase_item`, `live_deactivate_showcase_item`, `live_update_ai_controls`, `live_preview_guidelines`, `live_update_guidelines`, `live_invite_onboarding_assistant` |
+| **Room** | `live_update_room`, `live_publish_room`, `live_end_room`, `live_set_open_stage`, `live_set_anonymous_viewing`, `live_invite_members`, `live_start_recording`, `live_set_recording_visibility`, `live_start_rtmp`, `live_stop_rtmp` |
+| **People** | `live_invite_to_stage`, `live_cancel_stage_invitation`, `live_approve_stage_request`, `live_decline_stage_request`, `live_remove_from_stage`, `live_mute_participant`, `live_mute_chat`, `live_unmute_chat`, `live_add_host`, `live_remove_host`, `live_change_role`, `live_remove_participant` |
+| **Chat** | `live_send_chat`, `live_upload_chat_attachment`, `live_edit_message`, `live_delete_message`, `live_heart_message`, `live_unheart_message`, `live_pin_message`, `live_unpin_message`, `live_feature_message`, `live_unfeature_message` |
+| **Stage** | `live_publish_widget`, `live_pin_widget`, `live_unpin_widget`, `live_dismiss_widget`, `live_set_widget_expiry`, `live_reopen_poll`, `live_update_qna_question`, `live_update_qna_stage`, `live_activate_showcase_item`, `live_deactivate_showcase_item` |
+| **AI** | `live_ai_generate_widget`, `live_ai_update_widget_settings`, `live_ai_draft_moderation_settings`, `live_ai_update_moderation_settings` |
 
 </details>
 
-> **Live Controller Behavior Notes**
-> - **Public identifiers (`userId`, `roomId`, `communityHandle`):** All live participant actions (`live_invite_to_stage`, `live_change_role`, moderation, `live_get_video_moderation`), `live_invite_members` (`invites[].userId`), and `live_send_chat` (`mentionedUserIds`) use the same canonical lowercase `userId` UUID returned by `list_members`, `live_get_controller`, and `live_list_participants`. Live roster participants expose `userId` (`null` when a participant has no UUID) and never `id` or `participantId`.
-> - **Unified widgets (`live_list_widgets`, `live_publish_widget`):** Use `live_list_widgets` (with `widgetTypes`, `includeExpired`, `includeDismissed`, `limit`, plus `includeHistory` and `lookbackMinutes` for persisted poll/fact-check/soundbite history) to inspect stage widgets and session history; items expose `type`, nullable `widgetId` for history records, and flat details. Use `live_publish_widget` with `{ community_handle, roomId, widget: { type: "poll" | "soundbite" | "sports_stat" | "showcase", ... } }` to publish stage widgets and receive a flat typed result (`type`, `widgetId`, and widget fields).
-> - **Give mic / Cancel mic offer / Revoke mic:** On web and mobile, **"Give mic"** is `live_invite_to_stage` (sends a stage/mic offer that the audience participant accepts on their device), **"Cancel mic offer"** is `live_cancel_stage_invitation`, and **"Revoke mic"** is `live_remove_from_stage`. Already-muted on-stage speakers restore their own mic on their device.
-> - **Prefer quoted replies over conditional thread replies:** Use `replyTo` on `live_send_chat` for quoted replies. Thread replies (`parentId` on `live_send_chat`, and `live_get_thread_replies`) are conditional and only succeed when thread replies are enabled on the live room.
+> **Good to know**
+> - **`live_ai_*` tools are the only ones that run AI or change how it behaves.** `live_ai_generate_widget` runs AI and puts the card on stage. `live_ai_draft_moderation_settings` runs AI and returns the rules for you to review. The `settings` tools change what AI does later.
+> - **`live_publish_widget` puts up a card you wrote.** Its `widget.type` chooses a poll, quote, sports card or product.
+> - **Giving someone the mic** is `live_invite_to_stage`: the person accepts on their own device. `live_remove_from_stage` takes it back. Only the person can unmute their own microphone.
+> - **Reply with `replyTo`.** It quotes a message. Thread replies (`parentId`) work only in rooms that allow them.
 
 <details open>
 <summary><strong>Communities &amp; Members (2 read-only tools)</strong></summary>
@@ -333,9 +332,8 @@ For a project-local install, omit `--global` and run `npx --offline --yes "@tapi
 
 The package also exports programmatic entry points for embedding TapIn MCP in custom transports or hosted OAuth services:
 
-- **`@tapin.io/tapin-mcp`** — exports `createServer(grant, options)` for any MCP transport (`stdio`, in-memory, custom) along with live controller types and `createHttpLiveController`.
-- **`@tapin.io/tapin-mcp/controller`** — exports the live controller types (`LiveController`, `LiveControllerContext`, `LiveControllerState`), operation allowlist (`controllerOperations`, `controllerOperationNames`), and the Developer API client (`createHttpLiveController`). Pass `options.controllerOperations` to narrow the exposed live operations.
-- **`@tapin.io/tapin-mcp/http`** — exports `createHandler(config)` for Streamable HTTP with RFC 9728 OAuth protected-resource metadata, JWT verification, origin checks, and per-request live grant lookup. Every API and live controller call uses `options.fetch` with a `Headers` instance so hosted transports can inject OAuth `Authorization` headers on every call.
+- **`@tapin.io/tapin-mcp`** — exports `createServer(grant, options)` for any MCP transport (`stdio`, in-memory, custom).
+- **`@tapin.io/tapin-mcp/http`** — exports `createHandler(config)` for Streamable HTTP with RFC 9728 OAuth protected-resource metadata, JWT verification, origin checks, and per-request live grant lookup.
 
 Hosted deployments require a trusted HTTPS OAuth issuer and a live per-user `lookup` callback. Never forward a client bearer token directly to the Developer API or share a single API key across users.
 

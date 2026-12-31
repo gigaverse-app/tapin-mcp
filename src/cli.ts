@@ -27,7 +27,7 @@ Commands:
 
 Options:
   --profile <prd|stg|dev>     TapIn environment (default: prd)
-  --access <read-only|full>   Restrict tools to read-only (39) or allow writes (101)
+  --access <read-only|full>   Restrict tools to read-only (40) or allow writes (99)
   --pat                       Authenticate with TAPIN_API_KEY_FILE / TAPIN_API_KEY
   -v, --version               Show the installed version
   -h, --help                  Show this help message

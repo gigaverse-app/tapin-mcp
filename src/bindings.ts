@@ -2,7 +2,6 @@ import type { Tool, CallToolResult } from "@modelcontextprotocol/server";
 import { randomUUID } from "node:crypto";
 import { createRequire } from "node:module";
 import type { ValidateFunction } from "ajv";
-import type { ControllerOperationName } from "./controller.js";
 import { maxPictureBytes } from "./pictures.js";
 
 const validators = createRequire(import.meta.url)("./validators.cjs") as Record<
@@ -21,8 +20,6 @@ export type Options = {
   fetch?: typeof globalThis.fetch;
   // Let upload tools read image files from this computer. Never enable it for remote callers.
   localFiles?: boolean;
-  // Optional subset of live controller operations to expose (must be in the static allowlist).
-  controllerOperations?: readonly ControllerOperationName[];
 };
 export type Binding = {
   tool: Tool;
@@ -30,24 +27,33 @@ export type Binding = {
   path: string;
   params: { path: string[]; query: string[]; header: string[] };
   body: "application/json" | "multipart/form-data" | null;
+  // The one input field that holds the whole request body, when the body is a union.
+  bodyField?: string;
   result: "json" | "vtt" | "empty";
 };
 export function failure(text: string): CallToolResult {
   return { isError: true, content: [{ type: "text", text }] };
 }
-export function httpStatusFailure(
-  status: number,
-  retryAfter: string | null,
-  statusHints?: Partial<Record<number, string>>,
-): CallToolResult {
-  const hint =
-    status === 429 && retryAfter && /^\d+$/.test(retryAfter)
-      ? " Retry after " + retryAfter + " seconds."
-      : statusHints?.[status] ??
-        ([401, 403].includes(status)
-          ? " Check your connection and community access."
-          : "");
-  return failure("TapIn returned HTTP " + status + "." + hint);
+// The API's own problem types that need a different next step. Its free text is never repeated.
+const problemHints: Record<string, string> = {
+  "stale-room":
+    " This is no longer the live room. Call live_get_current_room and confirm the new room before retrying.",
+  "key-read-only":
+    " This connection is read-only. Reconnect with full access to make changes.",
+  "thread-replies-disabled":
+    " This room does not accept thread replies. Quote a message with replyTo instead.",
+  "nested-thread-reply":
+    " Thread replies cannot be nested. Use a top-level message.",
+  "uploads-disabled": " This room does not accept attachments.",
+};
+async function problemHint(response: Response) {
+  if (!response.headers.get("content-type")?.includes("json")) {
+    await response.body?.cancel();
+    return;
+  }
+  const problem = await response.json().catch(() => null);
+  const slug = String(problem?.type).split("/").at(-1)!;
+  return Object.hasOwn(problemHints, slug) ? problemHints[slug] : undefined;
 }
 function imageForm(picture: unknown) {
   if (typeof picture !== "string") return;
@@ -105,11 +111,12 @@ export async function invoke(
     Accept: result === "vtt" ? "text/vtt" : "application/json",
   });
   for (const name of params.query) {
-    if (fields[name] != null) url.searchParams.set(name, String(fields[name]));
+    for (const value of [fields[name] ?? []].flat())
+      url.searchParams.append(name, String(value));
     delete fields[name];
   }
   for (const name of params.header) {
-    // The API rejects the request without a key, although its schema says optional.
+    // The API rejects the request without a key.
     const value = String(fields[name] ?? randomUUID());
     const trimmed = value.trim();
     if (!/^[ -~]+$/.test(value) || !trimmed || trimmed.length > 255)
@@ -120,7 +127,9 @@ export async function invoke(
   let body: BodyInit | undefined;
   if (binding.body === "application/json") {
     headers.set("Content-Type", binding.body);
-    body = JSON.stringify(fields);
+    body = JSON.stringify(
+      binding.bodyField ? fields[binding.bodyField] : fields,
+    );
   } else if (binding.body === "multipart/form-data") {
     body = imageForm(fields.picture);
     if (!body)
@@ -137,8 +146,14 @@ export async function invoke(
     });
     if (!response.ok) {
       const retry = response.headers.get("retry-after");
-      await response.body?.cancel();
-      return httpStatusFailure(response.status, retry);
+      const hint =
+        (await problemHint(response)) ??
+        (response.status === 429 && retry && /^\d+$/.test(retry)
+          ? " Retry after " + retry + " seconds."
+          : [401, 403].includes(response.status)
+            ? " Check your connection and community access."
+            : "");
+      return failure("TapIn returned HTTP " + response.status + "." + hint);
     }
     if (result === "empty" && response.status === 204)
       return { content: [{ type: "text", text: "Completed." }] };

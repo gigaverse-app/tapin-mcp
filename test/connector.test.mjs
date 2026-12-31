@@ -49,15 +49,15 @@ async function connect(
 test("read-only grants hide and deny writes even if the client cached a full catalog", async (t) => {
   const { client, call, calls } = await connect(t, "read-only");
   const { tools } = await client.listTools();
-  assert.equal(tools.length, 39);
+  assert.equal(tools.length, 40);
   assert.ok(tools.every((tool) => tool.annotations.readOnlyHint));
   assert.equal((await call("delete_event", event)).isError, true);
   assert.equal(
     (
       await call("live_invite_to_stage", {
         community_handle: "team",
-        roomId: "uid_1",
-        userId: "22222222-2222-4222-8222-222222222222",
+        room_id: "uid_1",
+        user_id: "22222222-2222-4222-8222-222222222222",
       })
     ).isError,
     true,
@@ -67,7 +67,7 @@ test("read-only grants hide and deny writes even if the client cached a full cat
 test("full catalog, encoded cursor, safe path and request headers", async (t) => {
   const { client, call, calls } = await connect(t);
   const { tools } = await client.listTools();
-  assert.equal(tools.length, 101);
+  assert.equal(tools.length, 99);
   assert.equal(
     tools.find((x) => x.name === "delete_event").annotations.destructiveHint,
     true,

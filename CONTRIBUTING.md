@@ -18,17 +18,14 @@ tapin-mcp/
 │   ├── generate.mjs        # Generates src/generated.ts, server.json & dist/validators.cjs
 │   └── plugins.mjs         # Generates plugins/* and syncs pinned versions in README.md
 ├── src/
-│   ├── bindings.ts            # Schema validation, safe URL/header building & HTTP invocation
-│   ├── cli.ts                 # CLI entrypoint (serve, login, check, logout)
-│   ├── controller-catalog.ts  # Zod allowlist & input schemas for live session controller tools
-│   ├── controller-sports.ts   # Typed sports card schemas & cross-field renderer validation
-│   ├── controller.ts          # Live controller client, room binding & tool execution
-│   ├── credentials.ts         # Grant parsing, access narrowing, PAT & OS keychain store
-│   ├── generated.ts           # Generated tool definitions (do not edit by hand)
-│   ├── http.ts                # Streamable HTTP handler with OAuth JWT verification
-│   ├── index.ts               # MCP Server factory (createServer)
-│   ├── login.ts               # Localhost RSA-OAEP encrypted browser login flow
-│   └── pictures.ts            # Safe local JPEG/PNG reader for local stdio uploads
+│   ├── bindings.ts         # Schema validation, safe URL/header building & HTTP invocation
+│   ├── cli.ts              # CLI entrypoint (serve, login, check, logout)
+│   ├── credentials.ts      # Grant parsing, access narrowing, PAT & OS keychain store
+│   ├── generated.ts        # Generated tool definitions (do not edit by hand)
+│   ├── http.ts             # Streamable HTTP handler with OAuth JWT verification
+│   ├── index.ts            # MCP Server factory (createServer)
+│   ├── login.ts            # Localhost RSA-OAEP encrypted browser login flow
+│   └── pictures.ts         # Safe local JPEG/PNG reader for local stdio uploads
 ├── plugins/                # Generated Agent Plugin & Claude Code plugin manifests
 └── test/                   # Node & Bun test suite using synthetic fixtures
 ```
