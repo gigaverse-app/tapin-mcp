@@ -316,7 +316,7 @@
           },
           "durationMinutes": {
             "description": "Length of a single session in minutes.",
-            "exclusiveMinimum": 0.0,
+            "exclusiveMinimum": 0,
             "title": "Durationminutes",
             "type": "integer"
           },
@@ -328,8 +328,8 @@
           },
           "occurrences": {
             "description": "Periods to cover, up to 52 weeks or 12 months.",
-            "maximum": 52.0,
-            "minimum": 1.0,
+            "maximum": 52,
+            "minimum": 1,
             "title": "Occurrences",
             "type": "integer"
           },
@@ -368,8 +368,8 @@
           "weekdays": {
             "description": "Weekdays for weekly sessions, from Sunday (0) to Saturday (6).",
             "items": {
-              "maximum": 6.0,
-              "minimum": 0.0,
+              "maximum": 6,
+              "minimum": 0,
               "type": "integer"
             },
             "title": "Weekdays",
@@ -472,8 +472,8 @@
           },
           "capacity": {
             "description": "Seats per session. Currently one.",
-            "maximum": 1.0,
-            "minimum": 1.0,
+            "maximum": 1,
+            "minimum": 1,
             "title": "Capacity",
             "type": "integer"
           },
@@ -504,8 +504,8 @@
           },
           "priceCents": {
             "description": "Price per session in USD cents. Zero is free.",
-            "maximum": 1000000.0,
-            "minimum": 0.0,
+            "maximum": 1000000,
+            "minimum": 0,
             "title": "Pricecents",
             "type": "integer"
           },
@@ -702,7 +702,7 @@
             "description": "The livestream that started. Send it when ending this broadcast. The published event keeps this ID."
           },
           "expiresAt": {
-            "description": "When the token expires. Repeat start to reconnect.",
+            "description": "When the token expires. Request a fresh token to reconnect.",
             "format": "date-time",
             "title": "Expiresat",
             "type": "string"
@@ -723,19 +723,19 @@
             "description": "The scheduled event being hosted."
           },
           "token": {
-            "description": "Host connection credential. Never log or cache it.",
+            "description": "Short-lived LiveKit host streaming credential. Never log or cache it.",
             "minLength": 1,
             "title": "Token",
             "type": "string"
           }
         },
         "required": [
-          "scheduledEventId",
           "openStageMode",
-          "eventId",
           "livekitUrl",
           "token",
-          "expiresAt"
+          "expiresAt",
+          "scheduledEventId",
+          "eventId"
         ],
         "title": "BroadcastSession",
         "type": "object"
@@ -1446,7 +1446,7 @@
           },
           "totalCount": {
             "description": "Total matching items before pagination",
-            "minimum": 0.0,
+            "minimum": 0,
             "title": "Totalcount",
             "type": "integer"
           }
@@ -1482,7 +1482,7 @@
           },
           "totalCount": {
             "description": "Total matching items before pagination",
-            "minimum": 0.0,
+            "minimum": 0,
             "title": "Totalcount",
             "type": "integer"
           }
@@ -1500,8 +1500,8 @@
           "durationSeconds": {
             "anyOf": [
               {
-                "maximum": 600.0,
-                "minimum": 16.0,
+                "maximum": 600,
+                "minimum": 16,
                 "type": "integer"
               },
               {
@@ -1552,8 +1552,8 @@
           "durationSeconds": {
             "anyOf": [
               {
-                "maximum": 300.0,
-                "minimum": 5.0,
+                "maximum": 300,
+                "minimum": 5,
                 "type": "integer"
               },
               {
@@ -3061,7 +3061,7 @@
           "height": {
             "anyOf": [
               {
-                "exclusiveMinimum": 0.0,
+                "exclusiveMinimum": 0,
                 "type": "integer"
               },
               {
@@ -3097,7 +3097,7 @@
           "width": {
             "anyOf": [
               {
-                "exclusiveMinimum": 0.0,
+                "exclusiveMinimum": 0,
                 "type": "integer"
               },
               {
@@ -3506,8 +3506,8 @@
           "durationSeconds": {
             "default": 15,
             "description": "Seconds the message stays on stage.",
-            "maximum": 300.0,
-            "minimum": 5.0,
+            "maximum": 300,
+            "minimum": 5,
             "title": "Durationseconds",
             "type": "integer"
           }
@@ -4058,7 +4058,7 @@
         "description": "Short-lived LiveKit host streaming credential for the room creator alone.",
         "properties": {
           "expiresAt": {
-            "description": "When the token expires. Call host-token or repeat start to refresh.",
+            "description": "When the token expires. Request a fresh token to reconnect.",
             "format": "date-time",
             "title": "Expiresat",
             "type": "string"
@@ -4096,19 +4096,19 @@
             "description": "Attached scheduled event ID, or null for an ad-hoc room."
           },
           "token": {
-            "description": "Short-lived LiveKit host streaming credential for the room creator. Never log or cache it.",
+            "description": "Short-lived LiveKit host streaming credential. Never log or cache it.",
             "minLength": 1,
             "title": "Token",
             "type": "string"
           }
         },
         "required": [
-          "roomId",
-          "roomMode",
           "openStageMode",
           "livekitUrl",
           "token",
-          "expiresAt"
+          "expiresAt",
+          "roomId",
+          "roomMode"
         ],
         "title": "HostBroadcastSession",
         "type": "object"
@@ -5410,7 +5410,7 @@
           },
           "sizeBytes": {
             "description": "File size in bytes.",
-            "minimum": 1.0,
+            "minimum": 1,
             "title": "Sizebytes",
             "type": "integer"
           },
@@ -5887,8 +5887,8 @@
           "expirationSeconds": {
             "anyOf": [
               {
-                "maximum": 86400.0,
-                "minimum": 10.0,
+                "maximum": 86400,
+                "minimum": 10,
                 "type": "integer"
               },
               {
@@ -5958,8 +5958,8 @@
           "durationSeconds": {
             "anyOf": [
               {
-                "maximum": 600.0,
-                "minimum": 16.0,
+                "maximum": 600,
+                "minimum": 16,
                 "type": "integer"
               },
               {
@@ -6357,8 +6357,8 @@
           "durationSeconds": {
             "anyOf": [
               {
-                "maximum": 300.0,
-                "minimum": 5.0,
+                "maximum": 300,
+                "minimum": 5,
                 "type": "integer"
               },
               {
@@ -6560,8 +6560,8 @@
           "durationSeconds": {
             "anyOf": [
               {
-                "maximum": 300.0,
-                "minimum": 5.0,
+                "maximum": 300,
+                "minimum": 5,
                 "type": "integer"
               },
               {
@@ -7016,7 +7016,7 @@
       "RecordingCollection_EventChapter_": {
         "properties": {
           "count": {
-            "minimum": 0.0,
+            "minimum": 0,
             "title": "Count",
             "type": "integer"
           },
@@ -7049,7 +7049,7 @@
       "RecordingCollection_EventClip_": {
         "properties": {
           "count": {
-            "minimum": 0.0,
+            "minimum": 0,
             "title": "Count",
             "type": "integer"
           },
@@ -7082,7 +7082,7 @@
       "RecordingCollection_EventSoundbite_": {
         "properties": {
           "count": {
-            "minimum": 0.0,
+            "minimum": 0,
             "title": "Count",
             "type": "integer"
           },
@@ -7115,7 +7115,7 @@
       "RecordingCollection_EventThumbnail_": {
         "properties": {
           "count": {
-            "minimum": 0.0,
+            "minimum": 0,
             "title": "Count",
             "type": "integer"
           },
@@ -7294,7 +7294,7 @@
           "durationSeconds": {
             "anyOf": [
               {
-                "minimum": 0.0,
+                "minimum": 0,
                 "type": "number"
               },
               {
@@ -7330,7 +7330,7 @@
           "height": {
             "anyOf": [
               {
-                "exclusiveMinimum": 0.0,
+                "exclusiveMinimum": 0,
                 "type": "integer"
               },
               {
@@ -7353,7 +7353,7 @@
           "sizeBytes": {
             "anyOf": [
               {
-                "minimum": 0.0,
+                "minimum": 0,
                 "type": "integer"
               },
               {
@@ -7379,7 +7379,7 @@
           "width": {
             "anyOf": [
               {
-                "exclusiveMinimum": 0.0,
+                "exclusiveMinimum": 0,
                 "type": "integer"
               },
               {
@@ -7981,7 +7981,7 @@
           "wordCount": {
             "anyOf": [
               {
-                "minimum": 0.0,
+                "minimum": 0,
                 "type": "integer"
               },
               {
@@ -9419,7 +9419,7 @@
         "description": "Canonical Product ticket fields with strict public unknown-field handling.",
         "properties": {
           "attendanceLimit": {
-            "minimum": 1.0,
+            "minimum": 1,
             "title": "Attendancelimit",
             "type": "integer"
           },
@@ -9454,8 +9454,8 @@
             "type": "string"
           },
           "price": {
-            "maximum": 1000000.0,
-            "minimum": 0.0,
+            "maximum": 1000000,
+            "minimum": 0,
             "title": "Price",
             "type": "integer"
           },
@@ -11116,8 +11116,8 @@
           "priorityScore": {
             "anyOf": [
               {
-                "maximum": 100.0,
-                "minimum": 0.0,
+                "maximum": 100,
+                "minimum": 0,
                 "type": "number"
               },
               {
@@ -11207,7 +11207,7 @@
           },
           "awayWeight": {
             "description": "Relative size of the visiting team's bar.",
-            "minimum": 0.0,
+            "minimum": 0,
             "title": "Awayweight",
             "type": "number"
           },
@@ -11219,7 +11219,7 @@
           },
           "homeWeight": {
             "description": "Relative size of the home team's bar.",
-            "minimum": 0.0,
+            "minimum": 0,
             "title": "Homeweight",
             "type": "number"
           },
@@ -12152,7 +12152,7 @@
           "revision": {
             "anyOf": [
               {
-                "minimum": 0.0,
+                "minimum": 0,
                 "type": "integer"
               },
               {
@@ -12827,8 +12827,8 @@
         "properties": {
           "durationSeconds": {
             "description": "Seconds from now until the widget expires from stage.",
-            "maximum": 600.0,
-            "minimum": 1.0,
+            "maximum": 600,
+            "minimum": 1,
             "title": "Durationseconds",
             "type": "integer"
           }
@@ -16927,7 +16927,7 @@
     },
     "/v1/communities/{community_id}/live": {
       "get": {
-        "description": "Find the community's current live room, who is in it and what this key can do there.\n\nEvery other live-room route needs the `roomId` returned here. `capabilities` lists the operation IDs you\ncan call. Only the creator who is live in the room can control it. Reading it does not join the broadcast.",
+        "description": "Find the community's current live room, who is in it and what this key can do there.\n\nUse this `roomId` for room-specific routes. `capabilities` lists the controls available to this key.\nOnly the creator who is live in the room can control it. Reading it does not join the broadcast.",
         "operationId": "get_current_room",
         "parameters": [
           {
@@ -17067,7 +17067,7 @@
     },
     "/v1/communities/{community_id}/live/start": {
       "post": {
-        "description": "Start a room as the authenticated creator, privately (`pre_live`) by default or immediately with `mode: live`.\n\nUse `livekitUrl` and the short-lived `token` to stream audio and video as the creator. If you already own\nthe active room, retrying refreshes its token. Keep the response out of logs and caches.",
+        "description": "Start a room as the authenticated creator, privately (`pre_live`) by default or immediately with `mode: live`.\n\nThe key owner must personally own or manage the community and pass seller approval where enforced. Use\n`livekitUrl` and the short-lived (15-minute) `token` to stream audio and video as the creator. If you already\nown the active room, retrying ignores request options (`mode`, `title`, stage and recording settings) and\nreturns a fresh token for the existing room; check `roomMode` and use `publish` or `PATCH` to change it.\nKeep the response out of logs and caches.",
         "operationId": "start_room",
         "parameters": [
           {
@@ -21355,7 +21355,7 @@
     },
     "/v1/communities/{community_id}/live/{room_id}/host-token": {
       "post": {
-        "description": "Mint a fresh short-lived LiveKit host streaming credential for the creator of this exact active room.\n\nCall before the first connection or after a disconnect. Returns 409 if another room replaced this one.\nKeep the response out of logs and caches.",
+        "description": "Mint a fresh short-lived (15-minute) LiveKit host streaming credential for the creator of this active room.\n\nCall before the first connection or after a disconnect. Returns 409 if another room replaced this one.\nKeep the response out of logs and caches.",
         "operationId": "get_host_token",
         "parameters": [
           {

@@ -263,12 +263,16 @@ tools:
     destructive: false
     openWorld: false
     description: >-
-      Start a room as the authenticated creator. Use `pre_live` (the default) for
-      a private soundcheck or `live` to go live immediately. The response includes
-      `livekitUrl` and a short-lived host `token` for the creator's LiveKit
-      streaming client. Never log or share the token. If you already own the
-      active room, retrying refreshes its credential. Use `live_publish_room` to
-      take a `pre_live` room public and `live_get_host_token` to refresh the token.
+      Start a room as the authenticated creator (requires owning or managing the
+      community, plus seller approval where enforced). Use `pre_live` (the
+      default) for a private soundcheck or `live` to go live immediately. The
+      response includes `livekitUrl` and a short-lived (15-minute) host `token`
+      for the creator's LiveKit streaming client — never log or share it. If you
+      already own the active room, retrying ignores request options and returns
+      a fresh token for the existing room; check `roomMode` and use
+      `live_publish_room` (after connecting your streaming client) or
+      `live_update_room` to change it, or `live_get_host_token` to refresh the
+      token.
   live_get_room:
     method: GET
     path: /v1/communities/{community_id}/live/{room_id}
@@ -453,10 +457,10 @@ tools:
     destructive: false
     openWorld: false
     description: >-
-      Mint a fresh short-lived LiveKit host streaming credential (`livekitUrl`
-      and `token`) so the creator of this active room can connect or reconnect
-      their streaming client. Never log or share the token. Returns HTTP 409 if
-      another room replaced this one.
+      Mint a fresh short-lived (15-minute) LiveKit host streaming credential
+      (`livekitUrl` and `token`) so the creator of this active room can connect
+      or reconnect their streaming client. Never log or share the token. Returns
+      HTTP 409 if another room replaced this one.
   live_get_front_row:
     method: GET
     path: /v1/communities/{community_id}/live/{room_id}/insights/front-row
