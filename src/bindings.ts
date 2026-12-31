@@ -2,10 +2,7 @@ import type { Tool, CallToolResult } from "@modelcontextprotocol/server";
 import { randomUUID } from "node:crypto";
 import { createRequire } from "node:module";
 import type { ValidateFunction } from "ajv";
-import type {
-  ControllerOperationName,
-  LiveControllerFactory,
-} from "./controller.js";
+import type { ControllerOperationName } from "./controller.js";
 import { maxPictureBytes } from "./pictures.js";
 
 const validators = createRequire(import.meta.url)("./validators.cjs") as Record<
@@ -24,8 +21,6 @@ export type Options = {
   fetch?: typeof globalThis.fetch;
   // Let upload tools read image files from this computer. Never enable it for remote callers.
   localFiles?: boolean;
-  // Optional external live-controller adapter factory (e.g. an injected SDK controller).
-  liveController?: LiveControllerFactory;
   // Optional subset of live controller operations to expose (must be in the static allowlist).
   controllerOperations?: readonly ControllerOperationName[];
 };

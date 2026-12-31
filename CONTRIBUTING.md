@@ -22,7 +22,7 @@ tapin-mcp/
 │   ├── cli.ts                 # CLI entrypoint (serve, login, check, logout)
 │   ├── controller-catalog.ts  # Zod allowlist & input schemas for live session controller tools
 │   ├── controller-sports.ts   # Typed sports card schemas & cross-field renderer validation
-│   ├── controller.ts          # Typed live controller adapter, room binding & tool execution
+│   ├── controller.ts          # Live controller client, room binding & tool execution
 │   ├── credentials.ts         # Grant parsing, access narrowing, PAT & OS keychain store
 │   ├── generated.ts           # Generated tool definitions (do not edit by hand)
 │   ├── http.ts                # Streamable HTTP handler with OAuth JWT verification

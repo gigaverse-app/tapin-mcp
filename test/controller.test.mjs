@@ -897,130 +897,39 @@ test("hosted fetch wrapper overriding Authorization header via init.headers.set 
   assert.deepEqual(toolStatuses, [200, 200, 200, 401]);
 });
 
-test("supports injected liveController SDK adapter and rejects mismatched bound rooms or leaked controllerContext", async (t) => {
-  const sdkCalls = [];
-  let leakContext = false;
-  let wrongBoundRoom = false;
-  let wrongCommunityHandle = false;
-  let wrongEchoOp = false;
-
-  const { call } = await connect(t, {
-    options: {
-      controllerOperations: ["list_participants", "invite_to_stage"],
-      liveController: ({ communityHandle, roomId: requestedRoomId, profile, fetch }) => {
-        assert.equal(profile, "prd");
-        assert.equal(typeof fetch, "function");
-        return {
-          communityHandle: wrongCommunityHandle
-            ? "other_community"
-            : communityHandle,
-          getBoundRoomId: () =>
-            wrongBoundRoom ? "uid_other_room" : (requestedRoomId ?? null),
-          async getState() {
-            sdkCalls.push(["getState", communityHandle, requestedRoomId]);
-            return leakContext
-              ? { ...baseState, controllerContext: { actor: "internal" } }
-              : baseState;
-          },
-          async execute(operation, args) {
-            sdkCalls.push(["execute", communityHandle, requestedRoomId, operation, args]);
-            return {
-              roomId: requestedRoomId,
-              communityHandle,
-              operation: wrongEchoOp ? "end_room" : operation,
-              result: { via: "sdk", args },
-            };
-          },
-        };
-      },
+test("controllerOperations narrows the live tools and a wrong operation echo fails closed", async (t) => {
+  let echoed = "invite_to_stage";
+  const { call, calls, client } = await connect(t, {
+    options: { controllerOperations: ["list_participants", "invite_to_stage"] },
+    respond: async (req) => {
+      const { arguments: args } = await req.json();
+      return Response.json({
+        roomId,
+        communityHandle: "acme",
+        operation: echoed,
+        result: { args },
+      });
     },
   });
-
-  // Narrowed operation allowlist blocks unenabled operations
-  assert.equal(
-    (await call("live_end_room", { community_handle: "acme", roomId })).isError,
-    true,
+  const { tools } = await client.listTools();
+  assert.deepEqual(
+    tools.map((tool) => tool.name).filter((name) => name.startsWith("live_")).sort(),
+    ["live_get_controller", "live_invite_to_stage", "live_list_participants"],
   );
+  const target = { community_handle: "acme", roomId };
+  assert.equal((await call("live_end_room", target)).isError, true);
+  assert.equal(calls.length, 0);
 
-  const stateRes = await call("live_get_controller", {
-    community_handle: "acme",
-    roomId,
-  });
-  assert.ok(!stateRes.isError);
-
-  const execRes = await call("live_invite_to_stage", {
-    community_handle: "acme",
-    roomId,
-    userId: viewerUserId,
-  });
-  assert.ok(!execRes.isError);
-  assert.deepEqual(execRes.structuredContent.result, {
-    via: "sdk",
+  const invite = { ...target, userId: viewerUserId };
+  const invited = await call("live_invite_to_stage", invite);
+  assert.deepEqual(invited.structuredContent.result, {
     args: { userId: viewerUserId },
   });
 
-  // Injected adapter with wrong bound room fails before execute
-  wrongBoundRoom = true;
-  const mismatch = await call("live_invite_to_stage", {
-    community_handle: "acme",
-    roomId,
-    userId: viewerUserId,
-  });
-  assert.equal(mismatch.isError, true);
-  assert.match(mismatch.content[0].text, /mismatch/i);
-  wrongBoundRoom = false;
-
-  // Injected adapter with wrong communityHandle or wrong bound room fails BEFORE getState too
-  wrongCommunityHandle = true;
-  const wrongCommGet = await call("live_get_controller", {
-    community_handle: "acme",
-    roomId,
-  });
-  assert.equal(wrongCommGet.isError, true);
-  assert.match(wrongCommGet.content[0].text, /community handle/i);
-  wrongCommunityHandle = false;
-
-  wrongBoundRoom = true;
-  const wrongRoomGet = await call("live_get_controller", {
-    community_handle: "acme",
-    roomId,
-  });
-  assert.equal(wrongRoomGet.isError, true);
-  assert.match(wrongRoomGet.content[0].text, /mismatch/i);
-  wrongBoundRoom = false;
-
-  // Injected adapter with wrong communityHandle fails BEFORE execute
-  wrongCommunityHandle = true;
-  const wrongCommRes = await call("live_invite_to_stage", {
-    community_handle: "acme",
-    roomId,
-    userId: viewerUserId,
-  });
-  assert.equal(wrongCommRes.isError, true);
-  assert.match(wrongCommRes.content[0].text, /community handle/i);
-  wrongCommunityHandle = false;
-
-  // Injected adapter echoing wrong operation fails closed
-  wrongEchoOp = true;
-  const wrongOpRes = await call("live_invite_to_stage", {
-    community_handle: "acme",
-    roomId,
-    userId: viewerUserId,
-  });
-  assert.equal(wrongOpRes.isError, true);
-  assert.match(wrongOpRes.content[0].text, /operation did not match/i);
-  wrongEchoOp = false;
-
-  // Injected adapter returning controllerContext fails closed
-  leakContext = true;
-  const leaked = await call("live_get_controller", {
-    community_handle: "acme",
-  });
-  assert.equal(leaked.isError, true);
-  assert.match(leaked.content[0].text, /forbidden/i);
-  leakContext = false;
-
-  assert.equal(sdkCalls.length, 4);
+  echoed = "end_room";
+  const wrongOperation = await call("live_invite_to_stage", invite);
+  assert.equal(wrongOperation.isError, true);
+  assert.match(wrongOperation.content[0].text, /operation did not match/i);
 });
 
 test("Streamable HTTP hosted handler serves live controller tools with OAuth scope enforcement", async (t) => {
@@ -1784,43 +1693,6 @@ test("provides named recovery hints for disabled threads and uploads without lea
   });
   assert.equal(plainSend400.isError, true);
   assert.doesNotMatch(plainSend400.content[0].text, /Thread replies|SECRET_MARKER_5/);
-
-  // 6. Injected SDK LiveControllerHttpError maps to same static recovery hint without leaking raw message
-  const { call: sdkCall } = await connect(t, {
-    options: {
-      liveController: ({ communityHandle, roomId: boundRoom }) => ({
-        communityHandle,
-        getBoundRoomId: () => boundRoom ?? null,
-        async getState() {
-          return baseState;
-        },
-        async execute() {
-          const err = new Error(
-            "File uploads are disabled for this live chat channel type SECRET_MARKER_6",
-          );
-          Object.assign(err, {
-            name: "LiveControllerHttpError",
-            status: 400,
-            details: {
-              detail:
-                "File uploads are disabled for this live chat channel type SECRET_MARKER_6",
-            },
-          });
-          throw err;
-        },
-      }),
-    },
-  });
-  const sdkUploadDisabled = await sdkCall("live_upload_chat_attachment", {
-    community_handle: "acme",
-    roomId,
-    filename: "note.txt",
-    contentType: "text/plain",
-    contentBase64: Buffer.from("hello").toString("base64"),
-  });
-  assert.equal(sdkUploadDisabled.isError, true);
-  assert.match(sdkUploadDisabled.content[0].text, /attachment uploads are not enabled/);
-  assert.doesNotMatch(sdkUploadDisabled.content[0].text, /SECRET_MARKER_6/);
 });
 
 test("MCP tools/list exposes accurate mic-offer and conditional thread-reply guidance", async (t) => {
@@ -2207,7 +2079,7 @@ test("widget discovery exposes one filtered read and one typed publish tool", as
 const poll = { type: "poll", question: "Next topic?", options: ["A", "B"] };
 const roomArgs = { community_handle: "acme", roomId };
 
-test("publish sends only the selected variant to HTTP and SDK controllers", async (t) => {
+test("publish sends only the selected variant to the controller", async (t) => {
   const { call, calls } = await connect(t, {
     respond: async (req) => {
       const body = await req.json();
@@ -2226,48 +2098,6 @@ test("publish sends only the selected variant to HTTP and SDK controllers", asyn
       roomId, operation: "publish_widget", arguments: widget,
     });
   }
-
-  // Injected liveController SDK adapter receives unwrapped flat args on publish_widget
-  const sdkPublishCalls = [];
-  const { call: sdkCall } = await connect(t, {
-    options: {
-      controllerOperations: ["publish_widget"],
-      liveController: ({ communityHandle, roomId: boundRoom }) => ({
-        communityHandle,
-        getBoundRoomId: () => boundRoom ?? null,
-        async getState() {
-          return baseState;
-        },
-        async execute(operation, args) {
-          sdkPublishCalls.push([operation, args]);
-          return {
-            roomId: boundRoom,
-            communityHandle,
-            operation,
-            result: {
-              type: args.type,
-              widgetId: "wid_sdk_1",
-              question: args.question,
-              options: args.options,
-            },
-          };
-        },
-      }),
-    },
-  });
-  const sdkPubRes = await sdkCall("live_publish_widget", {
-    community_handle: "acme",
-    roomId,
-    widget: { type: "poll", question: "SDK?", options: ["Yes", "No"] },
-  });
-  assert.ok(!sdkPubRes.isError, JSON.stringify(sdkPubRes));
-  assert.deepEqual(sdkPublishCalls, [
-    [
-      "publish_widget",
-      { type: "poll", question: "SDK?", options: ["Yes", "No"] },
-    ],
-  ]);
-
 });
 
 test("invalid widget requests never reach the controller", async (t) => {

@@ -12,9 +12,8 @@ export {
   type ControllerOperationName,
   type ControllerOperationSpec,
   type ControllerToolName,
-  type LiveControllerFactory,
-  type LiveControllerFactoryContext,
-  type LiveControllerLike,
+  type LiveController,
+  type LiveControllerContext,
   type LiveControllerParticipant,
   type LiveControllerState,
 } from "./controller.js";

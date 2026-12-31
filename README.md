@@ -334,7 +334,7 @@ For a project-local install, omit `--global` and run `npx --offline --yes "@tapi
 The package also exports programmatic entry points for embedding TapIn MCP in custom transports or hosted OAuth services:
 
 - **`@tapin.io/tapin-mcp`** — exports `createServer(grant, options)` for any MCP transport (`stdio`, in-memory, custom) along with live controller types and `createHttpLiveController`.
-- **`@tapin.io/tapin-mcp/controller`** — exports the typed live controller contract (`LiveControllerLike`, `LiveControllerFactory`, `LiveControllerState`), operation allowlist (`controllerOperations`, `controllerOperationNames`), and default HTTP adapter (`createHttpLiveController`). Pass `options.liveController` to inject a custom headless controller SDK implementation or `options.controllerOperations` to narrow the exposed live operations.
+- **`@tapin.io/tapin-mcp/controller`** — exports the live controller types (`LiveController`, `LiveControllerContext`, `LiveControllerState`), operation allowlist (`controllerOperations`, `controllerOperationNames`), and the Developer API client (`createHttpLiveController`). Pass `options.controllerOperations` to narrow the exposed live operations.
 - **`@tapin.io/tapin-mcp/http`** — exports `createHandler(config)` for Streamable HTTP with RFC 9728 OAuth protected-resource metadata, JWT verification, origin checks, and per-request live grant lookup. Every API and live controller call uses `options.fetch` with a `Headers` instance so hosted transports can inject OAuth `Authorization` headers on every call.
 
 Hosted deployments require a trusted HTTPS OAuth issuer and a live per-user `lookup` callback. Never forward a client bearer token directly to the Developer API or share a single API key across users.

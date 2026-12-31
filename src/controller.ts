@@ -73,38 +73,23 @@ export interface LiveControllerState {
   readonly [key: string]: unknown;
 }
 
-/**
- * Structural adapter interface compatible with external headless live-controller SDKs
- * without requiring any private package dependency in this public MCP server.
- */
-export interface LiveControllerLike {
-  readonly communityHandle?: string;
+/** Room-bound client for the Developer API controller endpoint. */
+export interface LiveController {
   getState(options?: { signal?: AbortSignal }): Promise<LiveControllerState>;
   execute(
     operation: ControllerOperationName,
     args?: Record<string, unknown>,
     options?: { signal?: AbortSignal },
   ): Promise<Record<string, unknown>>;
-  executeRaw?(
-    operation: string,
-    args?: Record<string, unknown>,
-    options?: { signal?: AbortSignal },
-  ): Promise<Record<string, unknown>>;
-  getBoundRoomId?(): string | null;
-  hasCapability?(operation: string): boolean;
 }
 
-export interface LiveControllerFactoryContext {
+export interface LiveControllerContext {
   communityHandle: string;
   roomId?: string;
   grant: Grant;
   profile: Profile;
   fetch: typeof globalThis.fetch;
 }
-
-export type LiveControllerFactory = (
-  context: LiveControllerFactoryContext,
-) => LiveControllerLike;
 
 export type ControllerRecoveryClass =
   | "thread_replies_disabled"
@@ -532,12 +517,12 @@ const controllerStatusHints: Partial<Record<number, string>> = {
 };
 
 /**
- * Default zero-private-dependency HTTP implementation of the live session controller
+ * HTTP client for the live session controller
  * wire contract: GET and POST /v1/communities/{community_handle}/controller.
  */
 export function createHttpLiveController(
-  context: LiveControllerFactoryContext,
-): LiveControllerLike {
+  context: LiveControllerContext,
+): LiveController {
   const handleCheck = communityHandleSchema.safeParse(context.communityHandle);
   if (!handleCheck.success)
     throw new ControllerProtocolError("Invalid community_handle.");
@@ -600,13 +585,7 @@ export function createHttpLiveController(
     return response.json();
   }
 
-  let lastCapabilities: ReadonlySet<string> | null = null;
-
   return {
-    communityHandle,
-    getBoundRoomId: () => boundRoomId,
-    hasCapability: (operation: string) =>
-      lastCapabilities ? lastCapabilities.has(operation) : false,
     async getState(callOptions) {
       const raw = await requestJson(
         "GET",
@@ -620,7 +599,6 @@ export function createHttpLiveController(
         boundRoomId ?? undefined,
       );
       boundRoomId ??= state.roomId;
-      lastCapabilities = new Set(state.capabilities);
       return state;
     },
     async execute(operation, args = {}, callOptions) {
@@ -680,60 +658,6 @@ function mapControllerError(
       "Live room mismatch: the active room no longer matches the requested roomId. Call live_get_controller to confirm the current room before retrying.",
     );
   if (error instanceof ControllerProtocolError) return failure(error.message);
-  if (error && typeof error === "object") {
-    const record = error as Record<string, unknown>;
-    if (
-      record.name === "LiveControllerRoomMismatchError" ||
-      record.code === "room_mismatch"
-    )
-      return failure(
-        "Live room mismatch: the active room no longer matches the requested roomId. Call live_get_controller to confirm the current room before retrying.",
-      );
-    if (record.name === "LiveControllerCommunityMismatchError")
-      return failure(
-        "TapIn controller community handle did not match the requested community.",
-      );
-    if (record.name === "LiveControllerRoomNotBoundError")
-      return failure(
-        "Live room is not bound. Call live_get_controller first and pass the exact roomId.",
-      );
-    if (
-      typeof record.status === "number" &&
-      record.status >= 400 &&
-      record.status <= 599
-    ) {
-      const retry =
-        typeof record.retryAfter === "string" ? record.retryAfter : null;
-      const details = isPlainRecord(record.details) ? record.details : null;
-      const recoveryClass = classifyRecoveryFromFields(
-        context?.operation,
-        record.status,
-        {
-          type:
-            typeof details?.type === "string" ? details.type : undefined,
-          code:
-            typeof record.serverCode === "string"
-              ? record.serverCode
-              : typeof details?.code === "string"
-                ? details.code
-                : undefined,
-          detail:
-            typeof details?.detail === "string" ? details.detail : undefined,
-          message:
-            typeof record.message === "string" ? record.message : undefined,
-        },
-        context?.arguments,
-      );
-      const recovery = recoveryHintText(recoveryClass, context?.operation);
-      return httpStatusFailure(
-        record.status,
-        retry,
-        recovery
-          ? { ...controllerStatusHints, [record.status]: recovery }
-          : controllerStatusHints,
-      );
-    }
-  }
   return failure(
     "TapIn controller request failed. Check the connection and verify the live room state before retrying a change.",
   );
@@ -824,39 +748,12 @@ function resolveEnabledOperations(
   return selected;
 }
 
-// INVARIANT: Before invoking an injected controller adapter on either GET or POST,
-// verify any advertised communityHandle or bound roomId matches the requested target.
-function assertControllerBinding(
-  controller: LiveControllerLike,
-  expectedCommunityHandle: string,
-  expectedRoomId?: string,
-): void {
-  if (
-    typeof controller.communityHandle === "string" &&
-    controller.communityHandle.trim().toLowerCase() !==
-      expectedCommunityHandle.trim().toLowerCase()
-  )
-    throw new ControllerProtocolError(
-      "TapIn controller community handle did not match the requested community.",
-    );
-  const bound = controller.getBoundRoomId?.();
-  if (
-    expectedRoomId !== undefined &&
-    bound !== undefined &&
-    bound !== null &&
-    bound !== expectedRoomId
-  )
-    throw new ControllerRoomMismatchError(expectedRoomId, bound);
-}
-
 export function createControllerTools(
   grant: Grant,
   options: Options,
 ): Map<string, ControllerToolHandler> {
   const profile: Profile = options.profile ?? "prd";
   const fetchImpl = options.fetch ?? globalThis.fetch;
-  const makeController: LiveControllerFactory =
-    options.liveController ?? createHttpLiveController;
   const enabledOps = resolveEnabledOperations(options.controllerOperations);
   const tools = new Map<string, ControllerToolHandler>();
 
@@ -869,19 +766,14 @@ export function createControllerTools(
       if (!parsed.success) return failure(formatZodIssue(parsed.error));
       const { community_handle, roomId } = parsed.data;
       try {
-        const controller = makeController({
+        const controller = createHttpLiveController({
           communityHandle: community_handle,
           roomId,
           grant,
           profile,
           fetch: fetchImpl,
         });
-        assertControllerBinding(controller, community_handle, roomId);
-        const state = validateControllerState(
-          await controller.getState({ signal }),
-          community_handle,
-          roomId,
-        );
+        const state = await controller.getState({ signal });
         return {
           structuredContent: state,
           content: [{ type: "text", text: JSON.stringify(state) }],
@@ -910,27 +802,17 @@ export function createControllerTools(
           ? spec.unwrapControllerArgs(mcpOperationArgs)
           : mcpOperationArgs;
         try {
-          const controller = makeController({
+          const controller = createHttpLiveController({
             communityHandle: community_handle,
             roomId,
             grant,
             profile,
             fetch: fetchImpl,
           });
-          assertControllerBinding(controller, community_handle, roomId);
-          const rawResult = controller.executeRaw
-            ? await controller.executeRaw(spec.operation, operationArgs, {
-                signal,
-              })
-            : await controller.execute(spec.operation, operationArgs, {
-                signal,
-              });
-          const result = validateExecuteResponse(
-            rawResult,
-            community_handle,
-            roomId,
+          const result = await controller.execute(
             spec.operation,
             operationArgs,
+            { signal },
           );
           return {
             structuredContent: result,
