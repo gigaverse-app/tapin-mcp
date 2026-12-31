@@ -20,7 +20,7 @@
   <p>
     <a href="#quick-start">Quick Start</a> &nbsp;&middot;&nbsp;
     <a href="#what-you-can-ask">Examples</a> &nbsp;&middot;&nbsp;
-    <a href="#available-tools">99 Tools</a> &nbsp;&middot;&nbsp;
+    <a href="#available-tools">101 Tools</a> &nbsp;&middot;&nbsp;
     <a href="#access-levels--security">Security</a> &nbsp;&middot;&nbsp;
     <a href="#cli-reference">CLI</a> &nbsp;&middot;&nbsp;
     <a href="#embedding--hosting">SDK</a>
@@ -112,7 +112,7 @@ You choose the access level when approving the connection in your browser. You c
 | Access level | Tools | Capabilities |
 | :--- | ---: | :--- |
 | **Read-only** | `40` | Read communities, past & scheduled events, recaps, chapters, clips, soundbites, recordings, chat, transcripts, members, participants, registrations & ticket holders, plus inspect active live rooms (participants, chat, widgets & widget history, Q&A, showcase, AI settings, transcript & suggested topics) |
-| **Full** | `99` | Everything in Read-only, plus create short links, schedule/edit/cancel events, upload/select/delete thumbnails & covers, delete past events, and control active live sessions (stage, moderation, roles, settings, recording, RTMP, chat, widgets, Q&A, showcase & AI settings) |
+| **Full** | `101` | Everything in Read-only, plus create short links, schedule/edit/cancel events, upload/select/delete thumbnails & covers, delete past events, and start and control live rooms (stage, moderation, roles, settings, recording, RTMP, chat, widgets, Q&A, showcase & AI settings) |
 
 ### How authentication stays safe
 
@@ -137,7 +137,7 @@ Every tool maps 1-to-1 to an approved operation in [`mcp-config.yaml`](mcp-confi
 <details open>
 <summary><strong>Live rooms: read (23 tools)</strong></summary>
 
-Pass the community’s `id` from `list_communities` as `community_id` to `live_get_current_room`. Pass the `roomId` it returns as `room_id` to the other live tools. Its `capabilities` list what you can do in the room.
+Use the community’s `id` from `list_communities` as `community_id`. Use `live_start_room` to start a room as its creator or `live_get_current_room` to find the active room and see what you can do there. Pass the returned `roomId` as `room_id` to room-specific tools.
 
 | Category | Tools |
 | :--- | :--- |
@@ -150,11 +150,11 @@ Pass the community’s `id` from `list_communities` as `community_id` to `live_g
 </details>
 
 <details>
-<summary><strong>Live rooms: full access (46 write tools)</strong></summary>
+<summary><strong>Live rooms: full access (48 write tools)</strong></summary>
 
 | Category | Tools |
 | :--- | :--- |
-| **Room** | `live_update_room`, `live_publish_room`, `live_end_room`, `live_set_open_stage`, `live_set_anonymous_viewing`, `live_invite_members`, `live_start_recording`, `live_set_recording_visibility`, `live_start_rtmp`, `live_stop_rtmp` |
+| **Room** | `live_start_room`, `live_get_host_token`, `live_update_room`, `live_publish_room`, `live_end_room`, `live_set_open_stage`, `live_set_anonymous_viewing`, `live_invite_members`, `live_start_recording`, `live_set_recording_visibility`, `live_start_rtmp`, `live_stop_rtmp` |
 | **People** | `live_invite_to_stage`, `live_cancel_stage_invitation`, `live_approve_stage_request`, `live_decline_stage_request`, `live_remove_from_stage`, `live_mute_participant`, `live_mute_chat`, `live_unmute_chat`, `live_add_host`, `live_remove_host`, `live_change_role`, `live_remove_participant` |
 | **Chat** | `live_send_chat`, `live_upload_chat_attachment`, `live_edit_message`, `live_delete_message`, `live_heart_message`, `live_unheart_message`, `live_pin_message`, `live_unpin_message`, `live_feature_message`, `live_unfeature_message` |
 | **Stage** | `live_publish_widget`, `live_pin_widget`, `live_unpin_widget`, `live_dismiss_widget`, `live_set_widget_expiry`, `live_reopen_poll`, `live_update_qna_question`, `live_update_qna_stage`, `live_activate_showcase_item`, `live_deactivate_showcase_item` |
@@ -250,7 +250,7 @@ tapin-mcp [command] [options]
 | Flag | Description |
 | :--- | :--- |
 | `--profile <prd\|stg\|dev>` | TapIn environment to target (default: `prd`) |
-| `--access <read-only\|full>` | Restrict the exposed tool catalog (`read-only`: 40 tools, `full`: 99 tools) |
+| `--access <read-only\|full>` | Restrict the exposed tool catalog (`read-only`: 40 tools, `full`: 101 tools) |
 | `--pat` | Authenticate using `TAPIN_API_KEY_FILE` (or `TAPIN_API_KEY`) instead of OS keychain |
 | `-v`, `--version` | Print the installed version |
 | `-h`, `--help` | Show CLI usage and examples |

@@ -69,6 +69,7 @@ const examples = {
   upload_event_thumbnail: picture,
   set_scheduled_event_cover: picture,
   create_short_link: { type: "communityProfile", communityId: community },
+  live_start_room: { mode: "pre_live", title: "Soundcheck" },
   live_update_room: { title: "New title" },
   live_ai_update_moderation_settings: {
     guidelines: [

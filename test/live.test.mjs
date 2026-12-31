@@ -7,11 +7,23 @@ const room = {
   community_id: "0197f3c2-5a1b-7c3d-8e4f-0123456789ab",
   room_id: "room",
 };
-async function connect(t, respond = () => Response.json({ items: [] })) {
+const hostSession = {
+  roomId: room.room_id,
+  roomMode: "pre_live",
+  openStageMode: false,
+  livekitUrl: "wss://stream.example",
+  token: "fixture-token",
+  expiresAt: "2027-01-01T12:00:00Z",
+};
+async function connect(
+  t,
+  access = "full",
+  respond = () => Response.json({ items: [] }),
+) {
   const calls = [];
   const [local, remote] = InMemoryTransport.createLinkedPair();
   const server = createServer(
-    { access: "full", apiKey: "fake-key" },
+    { access, apiKey: "fake-key" },
     {
       fetch: async (url, init) => {
         calls.push(new Request(url, init));
@@ -57,6 +69,74 @@ test("descriptions of AI tools say whether AI runs now", async (t) => {
       /^(Runs AI now|Changes what AI does later|Reads AI settings)/,
       name,
     );
+});
+
+test("the creator can start a room with defaults or explicit live options", async (t) => {
+  const startArgs = { community_id: room.community_id };
+  const liveOptions = {
+    mode: "live",
+    title: "On air",
+    openStageMode: true,
+    anonymousViewing: false,
+    autoRecord: true,
+  };
+  for (const options of [{}, liveOptions]) {
+    const session = {
+      ...hostSession,
+      roomMode: options.mode ?? "pre_live",
+      openStageMode: options.openStageMode ?? false,
+    };
+    const { call, calls } = await connect(t, "full", () =>
+      Response.json(session),
+    );
+    const result = await call("live_start_room", { ...startArgs, ...options });
+    assert.deepEqual(result.structuredContent, session);
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].method, "POST");
+    assert.equal(
+      calls[0].url,
+      `https://api.tapin.io/v1/communities/${room.community_id}/live/start`,
+    );
+    assert.deepEqual(await calls[0].json(), options);
+  }
+});
+
+test("an invalid room start mode never reaches the API", async (t) => {
+  const { call, calls } = await connect(t);
+  const result = await call("live_start_room", {
+    community_id: room.community_id,
+    mode: "unknown",
+  });
+  assert.equal(result.isError, true);
+  assert.match(result.content[0].text, /mode/);
+  assert.equal(calls.length, 0);
+});
+
+test("refreshing a host credential posts to the active room without a body", async (t) => {
+  const { call, calls } = await connect(t, "full", () =>
+    Response.json(hostSession),
+  );
+  const result = await call("live_get_host_token", room);
+  assert.deepEqual(result.structuredContent, hostSession);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].method, "POST");
+  assert.equal(
+    calls[0].url,
+    `https://api.tapin.io/v1/communities/${room.community_id}/live/${room.room_id}/host-token`,
+  );
+  assert.equal(calls[0].body, null);
+});
+
+test("read-only grants hide and deny both creator live tools", async (t) => {
+  const { tools, call, calls } = await connect(t, "read-only");
+  for (const [name, args] of [
+    ["live_start_room", { community_id: room.community_id }],
+    ["live_get_host_token", room],
+  ]) {
+    assert.ok(!tools.some((tool) => tool.name === name), name);
+    assert.equal((await call(name, args)).isError, true, name);
+  }
+  assert.equal(calls.length, 0);
 });
 
 test("a list filter becomes one query value per item", async (t) => {
@@ -114,6 +194,7 @@ test("a known problem gives the next step and never repeats server text", async 
   let problem;
   const { call } = await connect(
     t,
+    "full",
     () =>
       new Response(problem.body, {
         status: problem.status,

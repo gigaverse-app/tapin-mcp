@@ -96,7 +96,7 @@ test("live discovery uses the permanent community ID even when the handle change
 test("full catalog, encoded cursor, safe path and request headers", async (t) => {
   const { client, call, calls } = await connect(t);
   const { tools } = await client.listTools();
-  assert.equal(tools.length, 99);
+  assert.equal(tools.length, 101);
   assert.equal(
     tools.find((x) => x.name === "delete_event").annotations.destructiveHint,
     true,
