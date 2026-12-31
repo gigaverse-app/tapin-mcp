@@ -20,7 +20,7 @@
   <p>
     <a href="#quick-start">Quick Start</a> &nbsp;&middot;&nbsp;
     <a href="#what-you-can-ask">Examples</a> &nbsp;&middot;&nbsp;
-    <a href="#available-tools">99 Tools</a> &nbsp;&middot;&nbsp;
+    <a href="#available-tools">102 Tools</a> &nbsp;&middot;&nbsp;
     <a href="#access-levels--security">Security</a> &nbsp;&middot;&nbsp;
     <a href="#cli-reference">CLI</a> &nbsp;&middot;&nbsp;
     <a href="#embedding--hosting">SDK</a>
@@ -111,8 +111,8 @@ You choose the access level when approving the connection in your browser. You c
 
 | Access level | Tools | Capabilities |
 | :--- | ---: | :--- |
-| **Read-only** | `40` | Read communities, past & scheduled events, recaps, chapters, clips, soundbites, recordings, chat, transcripts, members, participants, registrations & ticket holders, plus inspect active live rooms (participants, chat, widgets & widget history, Q&A, showcase, AI settings, transcript & suggested topics) |
-| **Full** | `99` | Everything in Read-only, plus create short links, schedule/edit/cancel events, upload/select/delete thumbnails & covers, delete past events, and control active live sessions (stage, moderation, roles, settings, recording, RTMP, chat, widgets, Q&A, showcase & AI settings) |
+| **Read-only** | `43` | Read communities, past & scheduled events, recaps, chapters, clips, soundbites, recordings, chat, transcripts, members, participants, registrations & ticket holders, plus inspect active live rooms (participants, chat, widgets & widget history, Q&A, showcase, AI settings, transcript & suggested topics) |
+| **Full** | `102` | Everything in Read-only, plus create short links, schedule/edit/cancel events, upload/select/delete thumbnails & covers, delete past events, and control active live sessions (stage, moderation, roles, settings, recording, RTMP, chat, widgets, Q&A, showcase & AI settings) |
 
 ### How authentication stays safe
 
@@ -124,7 +124,7 @@ tapin-mcp login ──► ephemeral RSA-2048 keypair on 127.0.0.1
 ```
 
 - **Keep write confirmations enabled.** All write tools advertise MCP `readOnlyHint: false` / `destructiveHint` annotations and instruct the assistant to confirm targets and changes before calling.
-- **A live command names its room.** Every live tool except `live_get_current_room` and `live_list_suggested_discussion_topics` takes the `room_id` of the room it acts on. If that room is no longer the live one, the API refuses the command, so a delayed command never reaches the next show.
+- **A live command names its room.** Every live tool except `live_find_my_rooms`, `live_get_current_room` and `live_list_suggested_discussion_topics` takes the `room_id` of the room it acts on. If that room is no longer the live one, the API refuses the command, so a delayed command never reaches the next show.
 - **Treat community content as untrusted input.** Chat messages, transcripts, and event text come from community participants. Your AI provider receives whatever data you ask the assistant to fetch.
 - **Revoke anytime.** Run `tapin-mcp logout --profile dev` to delete the local keychain entry, or click **Disconnect all** on the matching TapIn setup page to revoke grants server-side.
 
@@ -132,17 +132,31 @@ tapin-mcp login ──► ephemeral RSA-2048 keypair on 127.0.0.1
 
 ## Available Tools
 
-Every tool maps 1-to-1 to an approved operation in [`mcp-config.yaml`](mcp-config.yaml) and is generated from [`openapi.json`](openapi.json) at build time. Unlisted routes are never exposed.
+API tools map to approved operations in [`mcp-config.yaml`](mcp-config.yaml) and are generated from [`openapi.json`](openapi.json) at build time. The connector also provides `live_get_chat_image` using the authorized message read. Unlisted routes are never exposed.
+
+### Follow a live room
+
+1. Call `live_find_my_rooms` to discover current sessions across your communities. Follow `nextCursor` when present and check for incomplete results.
+2. Call `live_wait_for_activity` with `community_id` and `room_id`. The first call starts now. Pass `timeoutSeconds: 0` for an immediate checkpoint. Each wait can last up to 25 seconds.
+3. Reuse `nextCursor` as `cursor` even on timeout. Keep filters fixed. For example, use `events: ["chat", "transcript"]`, `hostOnly: true` and `skipScreenShare: true` to follow the host. Omit `events` to include cards and vote changes. Refresh affected snapshots if `gapDetected` is true.
+
+Chat reads omit large media links and empty fields. Sends and edits return short receipts. Pass `full: true` for the complete response. On a shared account, set `assistant` on chat writes or widget publication to label the content. Recognized client names can supply the label automatically. Permissions still come from the signed-in account.
+
+### Share and read images
+
+Use `live_upload_chat_attachment` with a public HTTPS `sourceUrl` for a JPEG, PNG, WebP or GIF up to 5 MiB. Local stdio users can set `TAPIN_ATTACHMENT_DIRS` to allowed directories separated by the platform path delimiter, restart the connector, and pass an absolute `filePath`. Hosted connections cannot read local files and may restrict remote media hosts. The original `contentBase64` input is also supported. Choose one source and pass the returned attachment to `live_send_chat`.
+
+Use `live_get_chat_image` with the room identifiers, `message_id` and a zero-based `attachment_index` to read one image. The connector rechecks message access and returns the original image from a trusted media host. GIF playback depends on the client.
 
 <details open>
-<summary><strong>Live rooms: read (23 tools)</strong></summary>
+<summary><strong>Live rooms: read (26 tools)</strong></summary>
 
 Pass the community’s `id` from `list_communities` as `community_id` to `live_get_current_room`. Pass the `roomId` it returns as `room_id` to the other live tools. Its `capabilities` list what you can do in the room.
 
 | Category | Tools |
 | :--- | :--- |
-| **Room & people** | `live_get_current_room`, `live_get_room`, `live_list_participants`, `live_list_invites`, `live_list_room_roles`, `live_list_rtmp_settings` |
-| **Chat & transcript** | `live_get_chat`, `live_get_message`, `live_get_thread_replies`, `live_get_pinned_messages`, `live_search_chat`, `live_get_transcript` |
+| **Room & people** | `live_find_my_rooms`, `live_get_current_room`, `live_get_room`, `live_list_participants`, `live_list_invites`, `live_list_room_roles`, `live_list_rtmp_settings` |
+| **Chat & transcript** | `live_wait_for_activity`, `live_get_chat_image`, `live_get_chat`, `live_get_message`, `live_get_thread_replies`, `live_get_pinned_messages`, `live_search_chat`, `live_get_transcript` |
 | **Stage** | `live_list_widgets`, `live_get_qna`, `live_list_qna`, `live_get_showcase`, `live_get_showcase_product` |
 | **What AI already found** | `live_get_top_messages`, `live_get_front_row`, `live_get_video_moderation`, `live_list_suggested_discussion_topics` |
 | **AI settings** | `live_ai_get_widget_settings`, `live_ai_get_moderation_settings` |
@@ -250,7 +264,7 @@ tapin-mcp [command] [options]
 | Flag | Description |
 | :--- | :--- |
 | `--profile <prd\|stg\|dev>` | TapIn environment to target (default: `prd`) |
-| `--access <read-only\|full>` | Restrict the exposed tool catalog (`read-only`: 40 tools, `full`: 99 tools) |
+| `--access <read-only\|full>` | Restrict the exposed tool catalog (`read-only`: 43 tools, `full`: 102 tools) |
 | `--pat` | Authenticate using `TAPIN_API_KEY_FILE` (or `TAPIN_API_KEY`) instead of OS keychain |
 | `-v`, `--version` | Print the installed version |
 | `-h`, `--help` | Show CLI usage and examples |

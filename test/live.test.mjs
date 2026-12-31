@@ -1,4 +1,7 @@
 import test from "node:test";
+import { mkdtemp, writeFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import assert from "node:assert/strict";
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { createServer } from "../dist/index.js";
@@ -7,12 +10,17 @@ const room = {
   community_id: "0197f3c2-5a1b-7c3d-8e4f-0123456789ab",
   room_id: "room",
 };
-async function connect(t, respond = () => Response.json({ items: [] })) {
+async function connect(
+  t,
+  respond = () => Response.json({ items: [] }),
+  options = {},
+) {
   const calls = [];
   const [local, remote] = InMemoryTransport.createLinkedPair();
   const server = createServer(
     { access: "full", apiKey: "fake-key" },
     {
+      ...options,
       fetch: async (url, init) => {
         calls.push(new Request(url, init));
         return respond();
@@ -143,4 +151,142 @@ test("a known problem gives the next step and never repeats server text", async 
     assert.match(result.content[0].text, expected);
     assert.doesNotMatch(JSON.stringify(result), /private/);
   }
+});
+
+test("chat defaults to short results and full is a connector-only option", async (t) => {
+  const message = {
+    messageId: "m1",
+    createdAt: "2026-12-31T18:00:00Z",
+    text: "Should we go for it?",
+    author: {
+      name: "Alex",
+      image: "https://cdn.example.com/" + "p".repeat(600),
+    },
+    attachments: [{ type: "image", imageUrl: "https://cdn.example.com/gif" }],
+    pinnedAt: null,
+    reactionCounts: {},
+    replyCount: 0,
+  };
+  const page = { items: [message], nextCursor: "more" };
+  let body = page;
+  const { tools, calls, call } = await connect(t, () => Response.json(body));
+  const chat = tools.find((tool) => tool.name === "live_get_chat");
+  assert.equal(chat.inputSchema.properties.full?.type, "boolean");
+  const short = await call("live_get_chat", room);
+  assert.deepEqual(JSON.parse(short.content[0].text), short.structuredContent);
+  assert.equal(short.structuredContent.nextCursor, "more");
+  assert.equal(short.structuredContent.items[0].messageId, "m1");
+  assert.equal(short.structuredContent.items[0].text, message.text);
+  assert.doesNotMatch(JSON.stringify(short), /cdn\.example|pinnedAt/);
+  assert.deepEqual(
+    (await call("live_get_chat", { ...room, full: true })).structuredContent,
+    page,
+  );
+  assert.equal(calls[0].url, calls[1].url);
+  body = message;
+  const write = { ...room, text: message.text };
+  const receipt = await call("live_send_chat", write);
+  assert.equal(receipt.structuredContent.messageId, "m1");
+  assert.doesNotMatch(JSON.stringify(receipt), /cdn\.example|Should we/);
+  assert.deepEqual(
+    (await call("live_send_chat", { ...write, full: true })).structuredContent,
+    message,
+  );
+  assert.deepEqual(await calls[3].json(), { text: message.text });
+  assert.equal(
+    (await call("live_send_chat", { ...write, full: "true" })).isError,
+    true,
+  );
+  assert.equal(
+    (await call("live_get_room", { ...room, full: true })).isError,
+    true,
+  );
+  assert.equal(calls.length, 4);
+});
+
+test("room discovery and a filtered resume use the generated read endpoints", async (t) => {
+  const { call, calls } = await connect(t);
+  await call("live_find_my_rooms", {});
+  assert.equal(new URL(calls[0].url).pathname, "/v1/live/rooms");
+  const args = {
+    ...room,
+    cursor: "a+b=",
+    events: ["chat", "transcript"],
+    hostOnly: true,
+    skipScreenShare: true,
+    timeoutSeconds: 25,
+  };
+  await call("live_wait_for_activity", args);
+  const url = new URL(calls[1].url);
+  assert.equal(
+    url.pathname,
+    "/v1/communities/" + room.community_id + "/live/room/activity",
+  );
+  assert.deepEqual(url.searchParams.getAll("events"), args.events);
+  for (const key of ["cursor", "hostOnly", "skipScreenShare", "timeoutSeconds"])
+    assert.equal(url.searchParams.get(key), String(args[key]));
+  assert.equal(
+    (await call("live_wait_for_activity", { ...args, timeoutSeconds: 26 }))
+      .isError,
+    true,
+  );
+  assert.equal(calls.length, 2);
+});
+
+test("assistant display label stays out of the API fields", async (t) => {
+  const { call, calls } = await connect(t, () =>
+    Response.json({ messageId: "msg" }),
+  );
+  await call("live_send_chat", {
+    ...room,
+    assistant: "Codex",
+    text: "Drum roll!",
+  });
+  assert.deepEqual(await calls[0].json(), { text: "[Codex] Drum roll!" });
+});
+
+test("local GIF upload requires an explicit directory and never transmits the file path", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "tapin-gif-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const filePath = join(directory, "party.gif");
+  const bytes = Buffer.from(
+    "47494638396101000100800000000000ffffff2c00000000010001000002024401003b",
+    "hex",
+  );
+  await writeFile(filePath, bytes);
+  const hosted = await connect(t);
+  const name = "live_upload_chat_attachment";
+  assert.equal((await hosted.call(name, { ...room, filePath })).isError, true);
+  assert.equal(hosted.calls.length, 0);
+  const local = await connect(t, undefined, {
+    localFiles: true,
+    attachmentDirectories: [directory],
+  });
+  const result = await local.call(name, { ...room, filePath });
+  assert.ok(!result.isError, JSON.stringify(result.content));
+  const payload = await local.calls[0].json();
+  assert.equal(payload.contentType, "image/gif");
+  assert.equal(payload.contentBase64, bytes.toString("base64"));
+  assert.match(payload.filename, /\.gif$/);
+  assert.ok(!JSON.stringify(payload).includes(directory));
+  assert.ok(!("filePath" in payload));
+});
+
+test("schema-aware clients accept compact chat receipts", async (t) => {
+  const { tools, call } = await connect(
+    t,
+    () => Response.json({ messageId: "m1", text: "Hello" }),
+    { includeOutputSchema: true },
+  );
+  assert.equal(
+    tools.find((t) => t.name === "live_send_chat").outputSchema,
+    undefined,
+  );
+  assert.equal(
+    tools.find((t) => t.name === "live_upload_chat_attachment").annotations
+      .openWorldHint,
+    true,
+  );
+  const result = await call("live_send_chat", { ...room, text: "Hello" });
+  assert.deepEqual(result.structuredContent, { messageId: "m1" });
 });

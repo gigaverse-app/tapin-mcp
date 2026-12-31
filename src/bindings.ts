@@ -3,6 +3,9 @@ import { randomUUID } from "node:crypto";
 import { createRequire } from "node:module";
 import type { ValidateFunction } from "ajv";
 import { maxPictureBytes } from "./pictures.js";
+import { problemHint } from "./problems.js";
+import type { RemoteMediaPolicy } from "./attachments.js";
+import { compactChatResult, supportsCompactChat } from "./compact.js";
 
 const validators = createRequire(import.meta.url)("./validators.cjs") as Record<
   string,
@@ -20,6 +23,10 @@ export type Options = {
   fetch?: typeof globalThis.fetch;
   // Let upload tools read image files from this computer. Never enable it for remote callers.
   localFiles?: boolean;
+  // Only used when localFiles is enabled on the local stdio transport.
+  attachmentDirectories?: readonly string[];
+  remoteMedia?: RemoteMediaPolicy;
+  includeOutputSchema?: boolean;
 };
 export type Binding = {
   tool: Tool;
@@ -34,26 +41,17 @@ export type Binding = {
 export function failure(text: string): CallToolResult {
   return { isError: true, content: [{ type: "text", text }] };
 }
-// The API's own problem types that need a different next step. Its free text is never repeated.
-const problemHints: Record<string, string> = {
-  "stale-room":
-    " This is no longer the live room. Call live_get_current_room and confirm the new room before retrying.",
-  "key-read-only":
-    " This connection is read-only. Reconnect with full access to make changes.",
-  "thread-replies-disabled":
-    " This room does not accept thread replies. Quote a message with replyTo instead.",
-  "nested-thread-reply":
-    " Thread replies cannot be nested. Use a top-level message.",
-  "uploads-disabled": " This room does not accept attachments.",
-};
-async function problemHint(response: Response) {
-  if (!response.headers.get("content-type")?.includes("json")) {
-    await response.body?.cancel();
-    return;
-  }
-  const problem = await response.json().catch(() => null);
-  const slug = String(problem?.type).split("/").at(-1)!;
-  return Object.hasOwn(problemHints, slug) ? problemHints[slug] : undefined;
+
+/** Return already-authorized, size-checked image bytes without a text or URL duplicate. */
+export function imageResult(
+  data: Uint8Array,
+  mimeType: string,
+): CallToolResult {
+  return {
+    content: [
+      { type: "image", data: Buffer.from(data).toString("base64"), mimeType },
+    ],
+  };
 }
 function imageForm(picture: unknown) {
   if (typeof picture !== "string") return;
@@ -80,6 +78,15 @@ export async function invoke(
   signal?: AbortSignal,
 ): Promise<CallToolResult> {
   const { tool, method, params, result } = binding;
+  // Connector-only fields must never enter the API validator, query or write body.
+  let compact = false;
+  if (supportsCompactChat(tool.name)) {
+    const { full = false, ...fields } = args;
+    if (typeof full !== "boolean")
+      return failure("Invalid input. full must be a boolean.");
+    compact = !full;
+    args = fields;
+  }
   const validate = validators[tool.name]!;
   if (!validate(args)) {
     const problem = validate.errors?.[0];
@@ -147,7 +154,7 @@ export async function invoke(
     if (!response.ok) {
       const retry = response.headers.get("retry-after");
       const hint =
-        (await problemHint(response)) ??
+        (await problemHint(response, tool.name)) ??
         (response.status === 429 && retry && /^\d+$/.test(retry)
           ? " Retry after " + retry + " seconds."
           : [401, 403].includes(response.status)
@@ -159,7 +166,8 @@ export async function invoke(
       return { content: [{ type: "text", text: "Completed." }] };
     if (result === "vtt")
       return { content: [{ type: "text", text: await response.text() }] };
-    const data = await response.json();
+    const payload = await response.json();
+    const data = compact ? compactChatResult(tool.name, payload) : payload;
     if (!data || typeof data !== "object" || Array.isArray(data))
       return failure("Unexpected TapIn response.");
     return {

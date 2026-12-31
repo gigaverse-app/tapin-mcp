@@ -247,6 +247,22 @@ tools:
     access: read
     destructive: false
     openWorld: false
+  live_find_my_rooms:
+    method: GET
+    path: /v1/live/rooms
+    title: Find my live rooms
+    access: read
+    destructive: false
+    openWorld: false
+    description: "Find live rooms across accessible communities. Check for incomplete results before concluding nobody is live. Confirm the target if several rooms match."
+  live_wait_for_activity:
+    method: GET
+    path: /v1/communities/{community_id}/live/{room_id}/activity
+    title: Wait for new room activity
+    access: read
+    destructive: false
+    openWorld: false
+    description: "Wait up to 25 seconds for chat, final speech, vote changes or cards. Start without a cursor for new activity only. Resume even after an empty timeout. Check gapDetected for missed history."
   live_get_current_room:
     method: GET
     path: /v1/communities/{community_id}/live
@@ -254,7 +270,7 @@ tools:
     access: read
     destructive: false
     openWorld: false
-    description: "Find the community's current live room, who is in it and what this connection can do there. Use the id from list_communities as community_id. Call it before any other live tool and pass the returned roomId to them as room_id. capabilities lists what you can do: each name is a live tool without its live_ prefix. Only the creator who is live in the room can control it. Reading it does not join the broadcast."
+    description: "Inspect the community’s current room, people and capabilities. Pass roomId as room_id. Use live_find_my_rooms if the community is unknown. Only the live creator can control the room. Reading does not join the broadcast."
   live_get_room:
     method: GET
     path: /v1/communities/{community_id}/live/{room_id}
@@ -325,7 +341,7 @@ tools:
     title: Upload chat attachment
     access: full
     destructive: false
-    openWorld: false
+    openWorld: true
   live_get_chat:
     method: GET
     path: /v1/communities/{community_id}/live/{room_id}/chat/messages
