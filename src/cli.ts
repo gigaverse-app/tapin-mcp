@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { browserLogin } from "./login.js";
+import { delimiter } from "node:path";
 import { parseArgs } from "node:util";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { createServer } from "./index.js";
@@ -27,7 +28,7 @@ Commands:
 
 Options:
   --profile <prd|stg|dev>     TapIn environment (default: prd)
-  --access <read-only|full>   Restrict tools to read-only (40) or allow writes (99)
+  --access <read-only|full>   Restrict tools to read-only (43) or allow writes (102)
   --pat                       Authenticate with TAPIN_API_KEY_FILE / TAPIN_API_KEY
   -v, --version               Show the installed version
   -h, --help                  Show this help message
@@ -146,7 +147,14 @@ async function main() {
     );
     return;
   }
-  serveStdio(() => createServer(grant, { profile, localFiles: true }));
+  serveStdio(() =>
+    createServer(grant, {
+      profile,
+      localFiles: true,
+      attachmentDirectories:
+        process.env.TAPIN_ATTACHMENT_DIRS?.split(delimiter).filter(Boolean),
+    }),
+  );
 }
 main().catch((error) => {
   console.error(

@@ -1,6 +1,17 @@
 {
   "components": {
     "schemas": {
+      "ActivityEventType": {
+        "description": "Canonical live-room activity stream kinds.",
+        "enum": [
+          "chat",
+          "transcript",
+          "poll_vote",
+          "widget"
+        ],
+        "title": "ActivityEventType",
+        "type": "string"
+      },
       "AiControlChangeInput": {
         "additionalProperties": false,
         "properties": {
@@ -766,6 +777,119 @@
         "title": "BroadcastStart",
         "type": "object"
       },
+      "ChatActivityEvent": {
+        "description": "Compact notification of a new live-room chat message.",
+        "properties": {
+          "attachmentCount": {
+            "default": 0,
+            "description": "Number of attachments on the message.",
+            "minimum": 0.0,
+            "title": "Attachmentcount",
+            "type": "integer"
+          },
+          "author": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UserRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Message author, or null when not identified."
+          },
+          "authorName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Author display name, when available.",
+            "title": "Authorname"
+          },
+          "isHost": {
+            "default": false,
+            "description": "Whether the author is currently a host or creator in the room.",
+            "title": "Ishost",
+            "type": "boolean"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "AI quality label on the message, when present.",
+            "title": "Label"
+          },
+          "mentionsCaller": {
+            "default": false,
+            "description": "Whether the message mentions the key's user.",
+            "title": "Mentionscaller",
+            "type": "boolean"
+          },
+          "messageId": {
+            "description": "Chat message identifier usable with the other chat routes.",
+            "title": "Messageid",
+            "type": "string"
+          },
+          "parentId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Parent message identifier for a thread reply.",
+            "title": "Parentid"
+          },
+          "quotedMessageId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Quoted message identifier, if replying with a quote.",
+            "title": "Quotedmessageid"
+          },
+          "text": {
+            "default": "",
+            "description": "Message text.",
+            "title": "Text",
+            "type": "string"
+          },
+          "timestamp": {
+            "description": "When the activity occurred (UTC).",
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          },
+          "type": {
+            "const": "chat",
+            "default": "chat",
+            "description": "New chat message in the room.",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "timestamp",
+          "messageId"
+        ],
+        "title": "ChatActivityEvent",
+        "type": "object"
+      },
       "ChatAttachmentInput": {
         "additionalProperties": false,
         "description": "Validated attachment metadata referencing a trusted Stream CDN asset.",
@@ -825,6 +949,20 @@
             ],
             "description": "MIME type returned by the upload.",
             "title": "Mimetype"
+          },
+          "sizeBytes": {
+            "anyOf": [
+              {
+                "maximum": 5242880.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "File size from the upload receipt. Accepted for round trips and ignored when publishing.",
+            "title": "Sizebytes"
           },
           "thumbUrl": {
             "anyOf": [
@@ -1850,6 +1988,175 @@
           }
         },
         "title": "DiscountSelection",
+        "type": "object"
+      },
+      "DiscoveredLiveRoom": {
+        "description": "Compact, stable summary of one active live room this key can access.",
+        "properties": {
+          "canControl": {
+            "description": "Whether this key currently has write/control operations available in this room.",
+            "title": "Cancontrol",
+            "type": "boolean"
+          },
+          "community": {
+            "$ref": "#/components/schemas/CommunityRef",
+            "description": "Community owning the live room. Pass community.id as community_id to other live-room routes."
+          },
+          "communityName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Display name of the owning community, when set.",
+            "title": "Communityname"
+          },
+          "displayTitle": {
+            "description": "Non-empty label for the room: the live room title when set, otherwise the community display name or community handle.",
+            "title": "Displaytitle",
+            "type": "string"
+          },
+          "isRecording": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whether the live room is currently recording, when reported.",
+            "title": "Isrecording"
+          },
+          "participantCount": {
+            "description": "Number of non-service participants currently present in the live room.",
+            "minimum": 0.0,
+            "title": "Participantcount",
+            "type": "integer"
+          },
+          "publishedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the live room went public, or null while pre-live.",
+            "title": "Publishedat"
+          },
+          "readOnly": {
+            "description": "Whether this key is restricted to read-only operations in this room.",
+            "title": "Readonly",
+            "type": "boolean"
+          },
+          "roomId": {
+            "$ref": "#/components/schemas/EventId",
+            "description": "Permanent identifier of the active live room. Pass as room_id to other live-room routes."
+          },
+          "roomMode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Current room broadcast mode (open Product vocabulary, such as `live` or `pre_live`).",
+            "title": "Roommode"
+          },
+          "startedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the live room started, when reported.",
+            "title": "Startedat"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Current live room title explicitly set on the room, or null when untitled.",
+            "title": "Title"
+          }
+        },
+        "required": [
+          "roomId",
+          "community",
+          "displayTitle",
+          "readOnly",
+          "canControl",
+          "participantCount"
+        ],
+        "title": "DiscoveredLiveRoom",
+        "type": "object"
+      },
+      "DiscoveredLiveRooms": {
+        "description": "Active live rooms accessible to the caller's key across its reachable communities.",
+        "properties": {
+          "checkedCommunityCount": {
+            "description": "Number of eligible communities checked cleanly in this call.",
+            "minimum": 0.0,
+            "title": "Checkedcommunitycount",
+            "type": "integer"
+          },
+          "failedCommunities": {
+            "description": "Reachable communities that could not be checked due to upstream errors in this call. Empty when every checked community responded cleanly.",
+            "items": {
+              "$ref": "#/components/schemas/CommunityRef"
+            },
+            "title": "Failedcommunities",
+            "type": "array"
+          },
+          "items": {
+            "description": "Active live rooms this key can access across the communities scanned in this call, ordered with controllable live rooms first. Empty when no accessible room is currently active.",
+            "items": {
+              "$ref": "#/components/schemas/DiscoveredLiveRoom"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Opaque cursor to continue scanning when this key reaches more communities than one discovery call checks; null when all reachable communities were covered.",
+            "title": "Nextcursor"
+          },
+          "partial": {
+            "description": "True when this scan is incomplete because one or more eligible communities failed to check or more reachable communities remain on a later cursor page.",
+            "title": "Partial",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "checkedCommunityCount",
+          "partial"
+        ],
+        "title": "DiscoveredLiveRooms",
         "type": "object"
       },
       "DownloadUrl": {
@@ -3313,6 +3620,17 @@
             "description": "When the card or historical record was created.",
             "title": "Createdat"
           },
+          "delivery": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WidgetDelivery"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Observed stage-channel delivery and lifecycle state; null when delivery is unknown."
+          },
           "highlightUntil": {
             "anyOf": [
               {
@@ -3368,6 +3686,17 @@
             "description": "Detailed explanation of the verdict.",
             "title": "Paragraphsummary"
           },
+          "preview": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WidgetPreview"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Safe visible summary of what viewers see on this card, without viewer secrets."
+          },
           "priority": {
             "anyOf": [
               {
@@ -3379,6 +3708,17 @@
             ],
             "description": "Stage display priority, if published.",
             "title": "Priority"
+          },
+          "provenance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WidgetProvenance"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Observed source, origin, and attribution of this widget."
           },
           "rating": {
             "anyOf": [
@@ -3403,6 +3743,30 @@
             ],
             "description": "Whether someone explicitly requested the check.",
             "title": "Requested"
+          },
+          "researchRevision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Revision number of the stage fact-check answer, when published.",
+            "title": "Researchrevision"
+          },
+          "reviewStatus": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Stage research review status (for example pending while deeper research runs), when present.",
+            "title": "Reviewstatus"
           },
           "sentenceSummary": {
             "anyOf": [
@@ -3469,6 +3833,18 @@
             ],
             "description": "Time of the recorded check.",
             "title": "Timestamp"
+          },
+          "triggerType": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Stage fact-check trigger presentation (organic or command), when present.",
+            "title": "Triggertype"
           },
           "type": {
             "const": "fact_check",
@@ -3538,6 +3914,17 @@
             "description": "When the card or historical record was created.",
             "title": "Createdat"
           },
+          "delivery": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WidgetDelivery"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Observed stage-channel delivery and lifecycle state; null when delivery is unknown."
+          },
           "featuredMessageId": {
             "description": "Original chat message identifier.",
             "title": "Featuredmessageid",
@@ -3586,6 +3973,17 @@
             "title": "Ispinned",
             "type": "boolean"
           },
+          "preview": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WidgetPreview"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Safe visible summary of what viewers see on this card, without viewer secrets."
+          },
           "priority": {
             "anyOf": [
               {
@@ -3597,6 +3995,17 @@
             ],
             "description": "Stage display priority, if published.",
             "title": "Priority"
+          },
+          "provenance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WidgetProvenance"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Observed source, origin, and attribution of this widget."
           },
           "type": {
             "const": "featured_message",
@@ -4089,6 +4498,89 @@
         "title": "InvitedMember",
         "type": "object"
       },
+      "LiveActivityResponse": {
+        "description": "Chronological batch of new live-room activity events and the next resumable cursor.",
+        "properties": {
+          "gapDetected": {
+            "default": false,
+            "description": "True when bounded reads could not guarantee every event since the previous cursor was observed.",
+            "title": "Gapdetected",
+            "type": "boolean"
+          },
+          "gapReason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Short explanation when gapDetected is true.",
+            "title": "Gapreason"
+          },
+          "gapStreams": {
+            "description": "Activity streams where a bounded-read gap was detected.",
+            "items": {
+              "$ref": "#/components/schemas/ActivityEventType"
+            },
+            "title": "Gapstreams",
+            "type": "array"
+          },
+          "hasMore": {
+            "default": false,
+            "description": "True when additional unseen events are already waiting; call again immediately with nextCursor.",
+            "title": "Hasmore",
+            "type": "boolean"
+          },
+          "items": {
+            "description": "Matching activity events in chronological order.",
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "chat": "#/components/schemas/ChatActivityEvent",
+                  "poll_vote": "#/components/schemas/PollVoteActivityEvent",
+                  "transcript": "#/components/schemas/TranscriptActivityEvent",
+                  "widget": "#/components/schemas/WidgetActivityEvent"
+                },
+                "propertyName": "type"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/ChatActivityEvent"
+                },
+                {
+                  "$ref": "#/components/schemas/TranscriptActivityEvent"
+                },
+                {
+                  "$ref": "#/components/schemas/PollVoteActivityEvent"
+                },
+                {
+                  "$ref": "#/components/schemas/WidgetActivityEvent"
+                }
+              ]
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "nextCursor": {
+            "description": "Opaque resumable cursor across all activity streams. Pass as cursor on the next call.",
+            "title": "Nextcursor",
+            "type": "string"
+          },
+          "timedOut": {
+            "default": false,
+            "description": "True when timeoutSeconds elapsed without any matching activity arriving.",
+            "title": "Timedout",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "nextCursor"
+        ],
+        "title": "LiveActivityResponse",
+        "type": "object"
+      },
       "LiveChatAttachment": {
         "properties": {
           "assetUrl": {
@@ -4446,7 +4938,7 @@
                 "type": "null"
               }
             ],
-            "description": "Pass as cursor for older messages. Null at the end.",
+            "description": "Pass as cursor for the next page (older messages by default, or newer messages when paging forward from afterId). Null at the end.",
             "title": "Nextcursor"
           },
           "threadsEnabled": {
@@ -5505,6 +5997,29 @@
             "description": "When the card or historical record was created.",
             "title": "Createdat"
           },
+          "delivery": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WidgetDelivery"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Observed stage-channel delivery and lifecycle state; null when delivery is unknown."
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Safe visible card description markdown, when available.",
+            "title": "Description"
+          },
           "highlightUntil": {
             "anyOf": [
               {
@@ -5517,6 +6032,18 @@
             ],
             "description": "When an unpinned stage highlight expires.",
             "title": "Highlightuntil"
+          },
+          "imageUrl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Public image URL shown on the card, when available.",
+            "title": "Imageurl"
           },
           "interactionName": {
             "anyOf": [
@@ -5548,6 +6075,17 @@
             "title": "Ispinned",
             "type": "boolean"
           },
+          "preview": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WidgetPreview"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Safe visible summary of what viewers see on this card, without viewer secrets."
+          },
           "priority": {
             "anyOf": [
               {
@@ -5559,6 +6097,17 @@
             ],
             "description": "Stage display priority, if published.",
             "title": "Priority"
+          },
+          "provenance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WidgetProvenance"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Observed source, origin, and attribution of this widget."
           },
           "subtitle": {
             "anyOf": [
@@ -5626,6 +6175,17 @@
             "description": "When the card or historical record was created.",
             "title": "Createdat"
           },
+          "delivery": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WidgetDelivery"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Observed stage-channel delivery and lifecycle state; null when delivery is unknown."
+          },
           "highlightUntil": {
             "anyOf": [
               {
@@ -5669,6 +6229,17 @@
             "title": "Ispinned",
             "type": "boolean"
           },
+          "preview": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WidgetPreview"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Safe visible summary of what viewers see on this card, without viewer secrets."
+          },
           "priority": {
             "anyOf": [
               {
@@ -5680,6 +6251,17 @@
             ],
             "description": "Stage display priority, if published.",
             "title": "Priority"
+          },
+          "provenance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WidgetProvenance"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Observed source, origin, and attribution of this widget."
           },
           "title": {
             "description": "Notification text.",
@@ -5806,6 +6388,42 @@
         "title": "PollCreatedResult",
         "type": "object"
       },
+      "PollOptionResult": {
+        "description": "Vote count and share for one poll option in display order.",
+        "properties": {
+          "option": {
+            "description": "Answer choice text as displayed on the poll.",
+            "title": "Option",
+            "type": "string"
+          },
+          "share": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Fraction of total votes received by this option (0 to 1), or null when no votes have been cast.",
+            "title": "Share"
+          },
+          "votes": {
+            "description": "Recorded vote count for this option.",
+            "minimum": 0.0,
+            "title": "Votes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "option",
+          "votes"
+        ],
+        "title": "PollOptionResult",
+        "type": "object"
+      },
       "PollReopen": {
         "additionalProperties": false,
         "properties": {
@@ -5853,6 +6471,101 @@
         "title": "PollReopenResult",
         "type": "object"
       },
+      "PollVoteActivityEvent": {
+        "description": "Compact notification of updated aggregate vote tallies on a poll.",
+        "properties": {
+          "delta": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "Change in vote count per option since the previous cursor.",
+            "title": "Delta",
+            "type": "object"
+          },
+          "pollId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Recorded poll identifier, when available.",
+            "title": "Pollid"
+          },
+          "question": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Poll question, when available.",
+            "title": "Question"
+          },
+          "timestamp": {
+            "description": "When the activity occurred (UTC).",
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          },
+          "totalVotes": {
+            "default": 0,
+            "description": "Total votes recorded across all options.",
+            "minimum": 0.0,
+            "title": "Totalvotes",
+            "type": "integer"
+          },
+          "type": {
+            "const": "poll_vote",
+            "default": "poll_vote",
+            "description": "Updated vote counts on a room poll.",
+            "title": "Type",
+            "type": "string"
+          },
+          "votes": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "Current total vote count per option.",
+            "title": "Votes",
+            "type": "object"
+          },
+          "widgetId": {
+            "description": "Stage widget identifier of the poll.",
+            "title": "Widgetid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "timestamp",
+          "widgetId"
+        ],
+        "title": "PollVoteActivityEvent",
+        "type": "object"
+      },
+      "PollVotesSource": {
+        "description": "Canonical backing source of the reported poll vote counts.",
+        "enum": [
+          "stage",
+          "history"
+        ],
+        "title": "PollVotesSource",
+        "type": "string"
+      },
+      "PollVotingStatus": {
+        "description": "Observed voting status of a stage poll.",
+        "enum": [
+          "open",
+          "closed",
+          "dismissed"
+        ],
+        "title": "PollVotingStatus",
+        "type": "string"
+      },
       "PollWidget": {
         "properties": {
           "components": {
@@ -5875,6 +6588,17 @@
             ],
             "description": "When the card or historical record was created.",
             "title": "Createdat"
+          },
+          "delivery": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WidgetDelivery"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Observed stage-channel delivery and lifecycle state; null when delivery is unknown."
           },
           "highlightUntil": {
             "anyOf": [
@@ -5931,6 +6655,34 @@
             "title": "Ispinned",
             "type": "boolean"
           },
+          "lastVoteAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Timestamp of the most recent recorded poll vote reaction, when reported by the stage store.",
+            "title": "Lastvoteat"
+          },
+          "optionResults": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/PollOptionResult"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Per-option vote counts and shares in display order. Null if unavailable.",
+            "title": "Optionresults"
+          },
           "options": {
             "description": "Answer choices in display order.",
             "items": {
@@ -5964,6 +6716,17 @@
             "description": "Identifier of the recorded poll, when available.",
             "title": "Pollid"
           },
+          "preview": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WidgetPreview"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Safe visible summary of what viewers see on this card, without viewer secrets."
+          },
           "priority": {
             "anyOf": [
               {
@@ -5976,6 +6739,17 @@
             "description": "Stage display priority, if published.",
             "title": "Priority"
           },
+          "provenance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WidgetProvenance"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Observed source, origin, and attribution of this widget."
+          },
           "question": {
             "anyOf": [
               {
@@ -5987,6 +6761,19 @@
             ],
             "description": "Question asked of the audience.",
             "title": "Question"
+          },
+          "totalVotes": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Total recorded votes across poll options. Null if unavailable.",
+            "title": "Totalvotes"
           },
           "type": {
             "const": "poll",
@@ -6009,6 +6796,28 @@
             ],
             "description": "Recorded vote totals by option. Null if unavailable.",
             "title": "Votes"
+          },
+          "votesSource": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PollVotesSource"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Canonical source of the reported vote counts (stage or history). Null if unavailable."
+          },
+          "votingStatus": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PollVotingStatus"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Observed voting state of the stage poll (open, closed, or dismissed). Null if unknown."
           },
           "widgetId": {
             "anyOf": [
@@ -6662,6 +7471,17 @@
             "description": "When the card or historical record was created.",
             "title": "Createdat"
           },
+          "delivery": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WidgetDelivery"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Observed stage-channel delivery and lifecycle state; null when delivery is unknown."
+          },
           "highlightUntil": {
             "anyOf": [
               {
@@ -6717,6 +7537,17 @@
             "description": "Question currently on stage.",
             "title": "Onstagemessageid"
           },
+          "preview": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WidgetPreview"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Safe visible summary of what viewers see on this card, without viewer secrets."
+          },
           "priority": {
             "anyOf": [
               {
@@ -6728,6 +7559,29 @@
             ],
             "description": "Stage display priority, if published.",
             "title": "Priority"
+          },
+          "provenance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WidgetProvenance"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Observed source, origin, and attribution of this widget."
+          },
+          "publicRevision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Monotonic Q&A stage revision for detecting updates.",
+            "title": "Publicrevision"
           },
           "qnaPhase": {
             "description": "Current Q&A phase.",
@@ -10018,6 +10872,28 @@
             "description": "When the card or historical record was created.",
             "title": "Createdat"
           },
+          "delivery": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WidgetDelivery"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Observed stage-channel delivery and lifecycle state; null when delivery is unknown."
+          },
+          "discount": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LiveDiscount"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Displayed discount from the embedded stage showcase detail, when available."
+          },
           "discountId": {
             "anyOf": [
               {
@@ -10067,11 +10943,57 @@
             "title": "Isdismissed",
             "type": "boolean"
           },
+          "isExclusivePrice": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whether the embedded stage showcase price is exclusive to this live room.",
+            "title": "Isexclusiveprice"
+          },
+          "isLiveExclusive": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whether the embedded stage showcase product is exclusive to this live room.",
+            "title": "Isliveexclusive"
+          },
           "isPinned": {
             "default": false,
             "description": "Whether the card is pinned on stage.",
             "title": "Ispinned",
             "type": "boolean"
+          },
+          "preview": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WidgetPreview"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Safe visible summary of what viewers see on this card, without viewer secrets."
+          },
+          "price": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LivePrice"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Displayed price from the embedded stage showcase detail, when available."
           },
           "priority": {
             "anyOf": [
@@ -10089,6 +11011,41 @@
             "description": "Showcase product identifier.",
             "title": "Promotionid",
             "type": "string"
+          },
+          "provenance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WidgetProvenance"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Observed source, origin, and attribution of this widget."
+          },
+          "shopName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Shop display name from the embedded stage showcase detail, when available.",
+            "title": "Shopname"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Product title from the embedded stage showcase detail, when available.",
+            "title": "Title"
           },
           "type": {
             "const": "showcase",
@@ -10355,6 +11312,17 @@
             "description": "When the card or historical record was created.",
             "title": "Createdat"
           },
+          "delivery": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WidgetDelivery"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Observed stage-channel delivery and lifecycle state; null when delivery is unknown."
+          },
           "highlightUntil": {
             "anyOf": [
               {
@@ -10398,6 +11366,29 @@
             "title": "Ispinned",
             "type": "boolean"
           },
+          "isScreenshare": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whether the stage quote originated from screenshare audio, when known.",
+            "title": "Isscreenshare"
+          },
+          "preview": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WidgetPreview"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Safe visible summary of what viewers see on this card, without viewer secrets."
+          },
           "priority": {
             "anyOf": [
               {
@@ -10409,6 +11400,17 @@
             ],
             "description": "Stage display priority, if published.",
             "title": "Priority"
+          },
+          "provenance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WidgetProvenance"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Observed source, origin, and attribution of this widget."
           },
           "rationale": {
             "anyOf": [
@@ -11133,6 +12135,29 @@
             "description": "When the card or historical record was created.",
             "title": "Createdat"
           },
+          "delivery": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WidgetDelivery"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Observed stage-channel delivery and lifecycle state; null when delivery is unknown."
+          },
+          "headline": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Compact headline pill shown before expansion, when available.",
+            "title": "Headline"
+          },
           "highlightUntil": {
             "anyOf": [
               {
@@ -11181,6 +12206,17 @@
             "title": "Leaguecode",
             "type": "string"
           },
+          "preview": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WidgetPreview"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Safe visible summary of what viewers see on this card, without viewer secrets."
+          },
           "priority": {
             "anyOf": [
               {
@@ -11192,6 +12228,17 @@
             ],
             "description": "Stage display priority, if published.",
             "title": "Priority"
+          },
+          "provenance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WidgetProvenance"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Observed source, origin, and attribution of this widget."
           },
           "scope": {
             "description": "Time period or competition covered.",
@@ -11221,6 +12268,18 @@
             "description": "Sports stat card.",
             "title": "Type",
             "type": "string"
+          },
+          "view": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Sports card view layout (game, player_game, standings, or team_stats), when available.",
+            "title": "View"
           },
           "widgetId": {
             "anyOf": [
@@ -11266,6 +12325,17 @@
             "description": "When the card or historical record was created.",
             "title": "Createdat"
           },
+          "delivery": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WidgetDelivery"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Observed stage-channel delivery and lifecycle state; null when delivery is unknown."
+          },
           "highlightUntil": {
             "anyOf": [
               {
@@ -11309,6 +12379,17 @@
             "title": "Ispinned",
             "type": "boolean"
           },
+          "preview": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WidgetPreview"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Safe visible summary of what viewers see on this card, without viewer secrets."
+          },
           "priority": {
             "anyOf": [
               {
@@ -11320,6 +12401,17 @@
             ],
             "description": "Stage display priority, if published.",
             "title": "Priority"
+          },
+          "provenance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WidgetProvenance"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Observed source, origin, and attribution of this widget."
           },
           "type": {
             "description": "Kind of stage interaction.",
@@ -11908,12 +13000,110 @@
         "title": "TopicListResult",
         "type": "object"
       },
+      "TranscriptActivityEvent": {
+        "description": "Compact notification of a new final spoken utterance.",
+        "properties": {
+          "content": {
+            "description": "Final spoken text.",
+            "title": "Content",
+            "type": "string"
+          },
+          "endTime": {
+            "description": "When the speaker finished this utterance.",
+            "format": "date-time",
+            "title": "Endtime",
+            "type": "string"
+          },
+          "isHost": {
+            "default": false,
+            "description": "Whether the speaker is a host or creator in the room.",
+            "title": "Ishost",
+            "type": "boolean"
+          },
+          "isScreenShare": {
+            "default": false,
+            "description": "Whether this utterance came from shared screen audio.",
+            "title": "Isscreenshare",
+            "type": "boolean"
+          },
+          "languageCode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Detected language code, when known.",
+            "title": "Languagecode"
+          },
+          "speaker": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UserRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Speaker who said the line, or null when not identified."
+          },
+          "startTime": {
+            "description": "When the speaker began this utterance.",
+            "format": "date-time",
+            "title": "Starttime",
+            "type": "string"
+          },
+          "timestamp": {
+            "description": "When the activity occurred (UTC).",
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          },
+          "type": {
+            "const": "transcript",
+            "default": "transcript",
+            "description": "New final spoken utterance from the live transcript.",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "timestamp",
+          "content",
+          "startTime",
+          "endTime"
+        ],
+        "title": "TranscriptActivityEvent",
+        "type": "object"
+      },
+      "TranscriptAudioSource": {
+        "enum": [
+          "microphone",
+          "screen_share"
+        ],
+        "title": "TranscriptAudioSource",
+        "type": "string"
+      },
       "TranscriptResult": {
         "properties": {
           "count": {
             "description": "Number of lines returned.",
             "title": "Count",
             "type": "integer"
+          },
+          "cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Resume cursor for the next incremental poll after this response. Null when no lines have been seen yet.",
+            "title": "Cursor"
           },
           "items": {
             "description": "Lines in the order they were said.",
@@ -11922,6 +13112,18 @@
             },
             "title": "Items",
             "type": "array"
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pass as cursor to read the next page when more matching lines are already available. Null when caught up.",
+            "title": "Nextcursor"
           }
         },
         "required": [
@@ -11933,6 +13135,11 @@
       },
       "TranscriptUtterance": {
         "properties": {
+          "audioSource": {
+            "$ref": "#/components/schemas/TranscriptAudioSource",
+            "default": "microphone",
+            "description": "Whether this line came from a microphone or shared screen audio."
+          },
           "content": {
             "description": "What was said.",
             "title": "Content",
@@ -11943,6 +13150,12 @@
             "format": "date-time",
             "title": "Endtime",
             "type": "string"
+          },
+          "isFinal": {
+            "default": true,
+            "description": "Whether this line is a completed final utterance (false for interim or partial chunks).",
+            "title": "Isfinal",
+            "type": "boolean"
           },
           "languageCode": {
             "anyOf": [
@@ -12636,6 +13849,201 @@
         "title": "WebhookTestRequest",
         "type": "object"
       },
+      "WidgetActivityAction": {
+        "description": "Stage card lifecycle transition reported in a widget activity event.",
+        "enum": [
+          "created",
+          "updated",
+          "pinned",
+          "unpinned",
+          "dismissed"
+        ],
+        "title": "WidgetActivityAction",
+        "type": "string"
+      },
+      "WidgetActivityEvent": {
+        "description": "Compact notification of a stage card publication or state change.",
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/WidgetActivityAction",
+            "description": "What changed on the stage card."
+          },
+          "highlightUntil": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When an unpinned stage highlight expires.",
+            "title": "Highlightuntil"
+          },
+          "isActive": {
+            "default": false,
+            "description": "Whether the card is currently active on stage.",
+            "title": "Isactive",
+            "type": "boolean"
+          },
+          "isDismissed": {
+            "default": false,
+            "description": "Whether a host dismissed the card.",
+            "title": "Isdismissed",
+            "type": "boolean"
+          },
+          "isPinned": {
+            "default": false,
+            "description": "Whether the card is currently pinned on stage.",
+            "title": "Ispinned",
+            "type": "boolean"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Short summary of the card (question, claim, headline, or product).",
+            "title": "Summary"
+          },
+          "timestamp": {
+            "description": "When the activity occurred (UTC).",
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          },
+          "type": {
+            "const": "widget",
+            "default": "widget",
+            "description": "Stage card published, updated, pinned, unpinned, or dismissed.",
+            "title": "Type",
+            "type": "string"
+          },
+          "widgetId": {
+            "description": "Stage widget identifier usable with pin, dismiss, and expiry routes.",
+            "title": "Widgetid",
+            "type": "string"
+          },
+          "widgetType": {
+            "$ref": "#/components/schemas/SupportedWidgetType",
+            "description": "Kind of stage card."
+          }
+        },
+        "required": [
+          "timestamp",
+          "action",
+          "widgetId",
+          "widgetType"
+        ],
+        "title": "WidgetActivityEvent",
+        "type": "object"
+      },
+      "WidgetAudienceScope": {
+        "description": "Safe audience targeting summary derived from the stage interaction's recipient whitelist.",
+        "enum": [
+          "all",
+          "hosts",
+          "viewers",
+          "targeted"
+        ],
+        "title": "WidgetAudienceScope",
+        "type": "string"
+      },
+      "WidgetDelivery": {
+        "description": "Observed stage-channel delivery and lifecycle timestamps; null when delivery is unknown.",
+        "properties": {
+          "audience": {
+            "$ref": "#/components/schemas/WidgetAudienceScope",
+            "description": "Audience targeting scope on the stage channel without exposing individual viewer identities."
+          },
+          "deliveredAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Timestamp when the stage channel stored the message, when reported by the stage store.",
+            "title": "Deliveredat"
+          },
+          "dismissedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the widget was dismissed from stage, when dismissed.",
+            "title": "Dismissedat"
+          },
+          "isUpdate": {
+            "default": false,
+            "description": "Whether the latest stage payload was published as an in-place update to an existing card.",
+            "title": "Isupdate",
+            "type": "boolean"
+          },
+          "pinnedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the widget was pinned on stage, when pinned and reported by the stage store.",
+            "title": "Pinnedat"
+          },
+          "stageStatus": {
+            "$ref": "#/components/schemas/WidgetStageStatus",
+            "description": "Observed stage lifecycle status at observedAt (pinned, active, expired, or dismissed)."
+          },
+          "state": {
+            "$ref": "#/components/schemas/WidgetDeliveryState",
+            "description": "Confirmed stage delivery state. Only set when observed in the room's stage channel; never claims per-viewer receipt."
+          },
+          "updatedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Timestamp of the last stage message update (pin, expiry, reopen, revision, or dismissal), when reported.",
+            "title": "Updatedat"
+          }
+        },
+        "required": [
+          "state",
+          "stageStatus",
+          "audience"
+        ],
+        "title": "WidgetDelivery",
+        "type": "object"
+      },
+      "WidgetDeliveryState": {
+        "description": "Observed stage-channel delivery state; set only when confirmed on the room's stage channel.",
+        "enum": [
+          "on_stage_channel"
+        ],
+        "title": "WidgetDeliveryState",
+        "type": "string"
+      },
       "WidgetDismissResult": {
         "properties": {
           "dismissed": {
@@ -12712,6 +14120,13 @@
         "title": "WidgetExpiryResult",
         "type": "object"
       },
+      "WidgetId": {
+        "description": "Identifier of a card on stage in this live room",
+        "maxLength": 256,
+        "minLength": 1,
+        "pattern": "^[A-Za-z0-9_:-]+(?:\\.[A-Za-z0-9_:-]+)*$",
+        "type": "string"
+      },
       "WidgetListResult": {
         "properties": {
           "items": {
@@ -12771,6 +14186,19 @@
             "title": "Items",
             "type": "array"
           },
+          "observedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Server UTC timestamp against which active, voting, and stage lifecycle states were evaluated.",
+            "title": "Observedat"
+          },
           "pinnedWidgetId": {
             "anyOf": [
               {
@@ -12797,6 +14225,15 @@
         ],
         "title": "WidgetListResult",
         "type": "object"
+      },
+      "WidgetOrigin": {
+        "description": "Whether a widget was generated automatically by AI or requested/authored by a person.",
+        "enum": [
+          "automatic",
+          "requested"
+        ],
+        "title": "WidgetOrigin",
+        "type": "string"
       },
       "WidgetPinResult": {
         "properties": {
@@ -12829,6 +14266,186 @@
         ],
         "title": "WidgetPinResult",
         "type": "object"
+      },
+      "WidgetPreview": {
+        "description": "Safe viewer-visible summary extracted from a widget's canonical content; excludes viewer secrets.",
+        "properties": {
+          "badge": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Short status, category, or verdict badge shown on the card.",
+            "title": "Badge"
+          },
+          "body": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Safe visible text excerpt shown on the card.",
+            "title": "Body"
+          },
+          "imageUrl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Public image URL shown on the card, when present.",
+            "title": "Imageurl"
+          },
+          "items": {
+            "description": "Safe visible list lines shown on the card, such as poll options, prediction outcomes, or CTA labels.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "subtitle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Secondary line or context shown beneath the title.",
+            "title": "Subtitle"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Primary headline, question, or heading shown on the card.",
+            "title": "Title"
+          }
+        },
+        "title": "WidgetPreview",
+        "type": "object"
+      },
+      "WidgetProvenance": {
+        "description": "Observed source, origin, and attribution of a widget from canonical room data.",
+        "properties": {
+          "origin": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WidgetOrigin"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whether the widget was generated automatically or requested/authored by a person, when known."
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "External data provider attribution on the card (for example a sports or prediction provider), when present.",
+            "title": "Provider"
+          },
+          "sender": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UserRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Public user reference of the human sender or trigger actor, when known."
+          },
+          "sentByAi": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whether the stage interaction sender is the room's AI assistant, when known.",
+            "title": "Sentbyai"
+          },
+          "source": {
+            "$ref": "#/components/schemas/WidgetRecordSource",
+            "description": "Which canonical store(s) supplied this record (stage, stage_and_history, or history)."
+          },
+          "sourceName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Human-readable attribution name from the card's provider metadata, when present.",
+            "title": "Sourcename"
+          },
+          "triggerType": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Canonical trigger classification on the card (for example organic, command, manual, or auto), when available.",
+            "title": "Triggertype"
+          }
+        },
+        "required": [
+          "source"
+        ],
+        "title": "WidgetProvenance",
+        "type": "object"
+      },
+      "WidgetRecordSource": {
+        "description": "Which canonical backing store(s) supplied this widget record.",
+        "enum": [
+          "stage",
+          "stage_and_history",
+          "history"
+        ],
+        "title": "WidgetRecordSource",
+        "type": "string"
+      },
+      "WidgetStageStatus": {
+        "description": "Lifecycle status of a widget confirmed on the room's stage channel.",
+        "enum": [
+          "pinned",
+          "active",
+          "expired",
+          "dismissed"
+        ],
+        "title": "WidgetStageStatus",
+        "type": "string"
       }
     },
     "securitySchemes": {
@@ -17221,6 +18838,563 @@
         ]
       }
     },
+    "/v1/communities/{community_id}/live/{room_id}/activity": {
+      "get": {
+        "description": "Wait up to 25 seconds for chat, speech, vote or card changes. Start without a cursor and\nresume with nextCursor even after an empty timeout. Check gapDetected for missing history.",
+        "operationId": "wait_for_activity",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "community_id",
+            "required": true,
+            "schema": {
+              "description": "Permanent identifier of a community. It survives a handle change",
+              "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+              "title": "Community Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "room_id",
+            "required": true,
+            "schema": {
+              "description": "Permanent, opaque identifier of a livestream, the same while live and afterwards",
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Room Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Opaque nextCursor from a previous activity response. Omit on the first call to start from now.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 4096,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Opaque nextCursor from a previous activity response. Omit on the first call to start from now.",
+              "title": "Cursor"
+            }
+          },
+          {
+            "description": "Maximum seconds to wait for matching activity before returning (0 to 25).",
+            "in": "query",
+            "name": "timeoutSeconds",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "description": "Maximum seconds to wait for matching activity before returning (0 to 25).",
+              "maximum": 25,
+              "minimum": 0,
+              "title": "Timeoutseconds",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Maximum activity events to return in one response (1 to 100).",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "description": "Maximum activity events to return in one response (1 to 100).",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Event types to watch. Omit to watch all types: chat, transcript, poll_vote, and widget.",
+            "in": "query",
+            "name": "events",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "$ref": "#/components/schemas/ActivityEventType"
+                  },
+                  "minItems": 1,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Event types to watch. Omit to watch all types: chat, transcript, poll_vote, and widget.",
+              "title": "Events"
+            }
+          },
+          {
+            "description": "Return only chat messages and transcript utterances from hosts or the room creator.",
+            "in": "query",
+            "name": "hostOnly",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Return only chat messages and transcript utterances from hosts or the room creator.",
+              "title": "Hostonly",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Skip transcript utterances captured from shared screen audio.",
+            "in": "query",
+            "name": "skipScreenShare",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Skip transcript utterances captured from shared screen audio.",
+              "title": "Skipscreenshare",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Return only chat messages that mention the key's user.",
+            "in": "query",
+            "name": "mentionsOnly",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Return only chat messages that mention the key's user.",
+              "title": "Mentionsonly",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Skip chat messages authored by the key's user. Does not suppress live transcript speech because the microphone belongs to the human host even when credentials are shared.",
+            "in": "query",
+            "name": "excludeSelf",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Skip chat messages authored by the key's user. Does not suppress live transcript speech because the microphone belongs to the human host even when credentials are shared.",
+              "title": "Excludeself",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveActivityResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Content too large"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Validation error"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Rate limited"
+          },
+          "502": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Upstream dependency failed"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Temporarily unavailable"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Wait For Activity",
+        "tags": [
+          "Developer API"
+        ]
+      }
+    },
+    "/v1/communities/{community_id}/live/{room_id}/activity/stream": {
+      "get": {
+        "description": "Stream the same batches as wait_for_activity. Resume with Last-Event-ID or cursor.\nEach activity or checkpoint carries a new cursor. A problem event ends the stream.",
+        "operationId": "stream_activity",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "community_id",
+            "required": true,
+            "schema": {
+              "description": "Permanent identifier of a community. It survives a handle change",
+              "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+              "title": "Community Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "room_id",
+            "required": true,
+            "schema": {
+              "description": "Permanent, opaque identifier of a livestream, the same while live and afterwards",
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Room Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Opaque nextCursor from a previous activity response. Omit on the first call to start from now.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 4096,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Opaque nextCursor from a previous activity response. Omit on the first call to start from now.",
+              "title": "Cursor"
+            }
+          },
+          {
+            "description": "Maximum seconds to wait for matching activity before returning (0 to 25).",
+            "in": "query",
+            "name": "timeoutSeconds",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "description": "Maximum seconds to wait for matching activity before returning (0 to 25).",
+              "maximum": 25,
+              "minimum": 0,
+              "title": "Timeoutseconds",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Maximum activity events to return in one response (1 to 100).",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "description": "Maximum activity events to return in one response (1 to 100).",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Event types to watch. Omit to watch all types: chat, transcript, poll_vote, and widget.",
+            "in": "query",
+            "name": "events",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "$ref": "#/components/schemas/ActivityEventType"
+                  },
+                  "minItems": 1,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Event types to watch. Omit to watch all types: chat, transcript, poll_vote, and widget.",
+              "title": "Events"
+            }
+          },
+          {
+            "description": "Return only chat messages and transcript utterances from hosts or the room creator.",
+            "in": "query",
+            "name": "hostOnly",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Return only chat messages and transcript utterances from hosts or the room creator.",
+              "title": "Hostonly",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Skip transcript utterances captured from shared screen audio.",
+            "in": "query",
+            "name": "skipScreenShare",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Skip transcript utterances captured from shared screen audio.",
+              "title": "Skipscreenshare",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Return only chat messages that mention the key's user.",
+            "in": "query",
+            "name": "mentionsOnly",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Return only chat messages that mention the key's user.",
+              "title": "Mentionsonly",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Skip chat messages authored by the key's user. Does not suppress live transcript speech because the microphone belongs to the human host even when credentials are shared.",
+            "in": "query",
+            "name": "excludeSelf",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Skip chat messages authored by the key's user. Does not suppress live transcript speech because the microphone belongs to the human host even when credentials are shared.",
+              "title": "Excludeself",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Last SSE event ID. Takes precedence over the cursor query parameter.",
+            "in": "header",
+            "name": "last-event-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 4096,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Last SSE event ID. Takes precedence over the cursor query parameter.",
+              "title": "Last-Event-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Content too large"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Validation error"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Rate limited"
+          },
+          "502": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Upstream dependency failed"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Temporarily unavailable"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Stream Activity",
+        "tags": [
+          "Developer API"
+        ]
+      }
+    },
     "/v1/communities/{community_id}/live/{room_id}/ai/moderation/settings": {
       "get": {
         "description": "Reads AI settings: the rules AI uses to moderate chat.",
@@ -18502,7 +20676,7 @@
     },
     "/v1/communities/{community_id}/live/{room_id}/chat/messages": {
       "get": {
-        "description": "Read chat, starting from the latest page. Messages in a page go from oldest to newest.",
+        "description": "Read chat from the latest page, or read newer messages forward from afterId. Messages in a page go from oldest to newest.",
         "operationId": "get_chat",
         "parameters": [
           {
@@ -18559,6 +20733,24 @@
               ],
               "description": "nextCursor from the previous page.",
               "title": "Cursor"
+            }
+          },
+          {
+            "description": "Return messages newer than this message ID, oldest first. Cannot be combined with cursor.",
+            "in": "query",
+            "name": "afterId",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ChatMessageId"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Return messages newer than this message ID, oldest first. Cannot be combined with cursor.",
+              "title": "Afterid"
             }
           },
           {
@@ -26811,7 +29003,7 @@
     },
     "/v1/communities/{community_id}/live/{room_id}/transcript": {
       "get": {
-        "description": "Read what was said in the room recently.",
+        "description": "Read what was said in the room recently, or page forward with filters and cursor.",
         "operationId": "get_transcript",
         "parameters": [
           {
@@ -26851,13 +29043,13 @@
             }
           },
           {
-            "description": "Maximum lines to return. Keeps the most recent.",
+            "description": "Maximum lines to return. Keeps the most recent unless paging forward from cursor or since.",
             "in": "query",
             "name": "limit",
             "required": false,
             "schema": {
               "default": 100,
-              "description": "Maximum lines to return. Keeps the most recent.",
+              "description": "Maximum lines to return. Keeps the most recent unless paging forward from cursor or since.",
               "maximum": 500,
               "minimum": 1,
               "title": "Limit",
@@ -26881,6 +29073,74 @@
               ],
               "description": "Return only lines that started at or after this time.",
               "title": "Since"
+            }
+          },
+          {
+            "description": "Opaque cursor from a previous transcript response to read only newer lines.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 512,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Opaque cursor from a previous transcript response to read only newer lines.",
+              "title": "Cursor"
+            }
+          },
+          {
+            "description": "Return only microphone or screen_share lines. Omit to include both.",
+            "in": "query",
+            "name": "audioSource",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/TranscriptAudioSource"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Return only microphone or screen_share lines. Omit to include both.",
+              "title": "Audiosource"
+            }
+          },
+          {
+            "description": "Return only lines attributed to this speaker user ID.",
+            "in": "query",
+            "name": "speakerId",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/UserId"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Return only lines attributed to this speaker user ID.",
+              "title": "Speakerid"
+            }
+          },
+          {
+            "description": "When true (default), return only completed final utterances. Set false to include interim or partial lines.",
+            "in": "query",
+            "name": "finalOnly",
+            "required": false,
+            "schema": {
+              "default": true,
+              "description": "When true (default), return only completed final utterances. Set false to include interim or partial lines.",
+              "title": "Finalonly",
+              "type": "boolean"
             }
           }
         ],
@@ -27009,7 +29269,7 @@
     },
     "/v1/communities/{community_id}/live/{room_id}/widgets": {
       "get": {
-        "description": "List the cards on stage: polls, fact checks, quotes, sports cards, products and more.",
+        "description": "List or inspect cards on stage: polls, fact checks, quotes, sports cards, products and more.\n\nReturns safe visible previews, live poll voting results, provenance, and observed stage delivery state\n(excluding viewer secrets). Pass `widgetId` to inspect one stage card directly, and `includeExpired` or\n`includeDismissed` to observe terminal lifecycle states.",
         "operationId": "list_widgets",
         "parameters": [
           {
@@ -27046,6 +29306,24 @@
               "minimum": 1,
               "title": "Limit",
               "type": "integer"
+            }
+          },
+          {
+            "description": "Optional stage widget ID to inspect directly within this room.",
+            "in": "query",
+            "name": "widgetId",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/WidgetId"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional stage widget ID to inspect directly within this room.",
+              "title": "Widgetid"
             }
           },
           {
@@ -30576,6 +32854,153 @@
           }
         ],
         "summary": "Create Sign In Link",
+        "tags": [
+          "Developer API"
+        ]
+      }
+    },
+    "/v1/live/rooms": {
+      "get": {
+        "description": "Find the currently active live rooms this key can access across its reachable communities.\n\nPass the returned `community.id` and `roomId` to other live-room routes. Returns an empty `items` list when\nno accessible room is live, multiple entries when more than one community is live, and sets `partial` to\n`true` when some communities could not be checked or more communities remain on `nextCursor`. Reading this\nroute does not join any broadcast.",
+        "operationId": "find_my_rooms",
+        "parameters": [
+          {
+            "description": "Opaque cursor returned as nextCursor when this key reaches more communities than one discovery scan checks.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Opaque cursor returned as nextCursor when this key reaches more communities than one discovery scan checks.",
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiscoveredLiveRooms"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Content too large"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Validation error"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Rate limited"
+          },
+          "502": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Upstream dependency failed"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Temporarily unavailable"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Find My Rooms",
         "tags": [
           "Developer API"
         ]
