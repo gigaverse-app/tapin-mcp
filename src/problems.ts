@@ -145,7 +145,7 @@ const FIXED_PROBLEM_HINTS = new Map<string, FixedProblemRule>([
     "validation-error",
     {
       statuses: [422],
-      hint: " TapIn did not accept one of the values. Check each one against this tool's description.",
+      hint: " TapIn did not accept one of the values. Check each one against this tool's description and the description of each input.",
     },
   ],
 ]);
