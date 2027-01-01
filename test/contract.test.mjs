@@ -86,7 +86,7 @@ const examples = {
     widget: { type: "fact_check", source: { type: "custom", text: "A claim" } },
   },
   live_ai_generate_guest_speech: { source: { type: "custom", text: "Hello" } },
-  live_bring_synthetic_guest: { appearance: { type: "voice" } },
+  live_bring_synthetic_guest: { media: { type: "voice" } },
   live_ai_update_widget_settings: { changes: [{ feature: "poll" }] },
   live_set_anonymous_viewing: { enabled: true },
   live_upload_chat_attachment: {

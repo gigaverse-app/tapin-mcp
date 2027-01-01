@@ -115,6 +115,21 @@ test("distinguishes insufficient permission problem types cleanly", async () => 
   }
 });
 
+test("says what to do next when an AI guest cannot come or speak", async () => {
+  const cases = [
+    [409, "guest-limit-reached", /live_remove_synthetic_guest/],
+    [409, "guest-not-on-stage", /live_bring_synthetic_guest/],
+    [409, "guest-plays-video", /by voice/],
+    [409, "speech-queue-full", /live_stop_guest_speech/],
+    [422, "validation-error", /tool's description/],
+  ];
+  for (const [status, slug, pattern] of cases) {
+    const hint = await problemHint(problemResponse(status, slug));
+    assert.match(hint, pattern, slug);
+    assertRedacted(hint);
+  }
+});
+
 test("identifies route absent when supported by evidence (explicit slug, Starlette sentinel, or non-problem 404)", async () => {
   const explicit = await problemHint(
     problemResponse(404, "route-not-found"),

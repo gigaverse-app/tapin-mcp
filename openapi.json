@@ -12778,6 +12778,32 @@
             "$ref": "#/components/schemas/GuestId",
             "description": "Synthetic guest identifier to pass to guest routes."
           },
+          "media": {
+            "anyOf": [
+              {
+                "discriminator": {
+                  "mapping": {
+                    "video": "#/components/schemas/PublicVideoMedia",
+                    "voice": "#/components/schemas/PublicVoiceMedia"
+                  },
+                  "propertyName": "type"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/PublicVoiceMedia"
+                  },
+                  {
+                    "$ref": "#/components/schemas/PublicVideoMedia"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Voice or video the guest was asked to join with in this room, or null when it was not asked to join.",
+            "title": "Media"
+          },
           "phase": {
             "anyOf": [
               {
@@ -12812,32 +12838,6 @@
             ],
             "description": "Plain reason why the guest failed or left during this visit, or why an on-stage voice guest's last line could not be spoken (clears once a line is heard).",
             "title": "Reason"
-          },
-          "wanted": {
-            "anyOf": [
-              {
-                "discriminator": {
-                  "mapping": {
-                    "video": "#/components/schemas/PublicVideoMedia",
-                    "voice": "#/components/schemas/PublicVoiceMedia"
-                  },
-                  "propertyName": "type"
-                },
-                "oneOf": [
-                  {
-                    "$ref": "#/components/schemas/PublicVoiceMedia"
-                  },
-                  {
-                    "$ref": "#/components/schemas/PublicVideoMedia"
-                  }
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Media the guest was asked to join with in this room, or null when not wanted.",
-            "title": "Wanted"
           }
         },
         "required": [
@@ -13842,9 +13842,10 @@
             "type": "string"
           },
           "url": {
-            "description": "HTTPS URL of the video file or stream for LiveKit to fetch. Must have a host, no credentials, and at most 2048 characters.",
+            "description": "HTTPS URL of the video file or stream for LiveKit to fetch. It must be on the public internet, with no credentials and at most 2048 characters.",
             "maxLength": 2048,
             "minLength": 1,
+            "pattern": "^https://",
             "title": "Url",
             "type": "string"
           }
@@ -30065,7 +30066,7 @@
         ]
       },
       "put": {
-        "description": "Bring a synthetic guest on stage with an AI voice or a video URL, or change how it appears.\n\nOnly the community owner or a manager can call this. Guests are always shown to the audience as AI (their\ndisplay name ends in \"(AI)\"). Joining happens in the background (202): call `list_synthetic_guests` to check\nwhen `phase` becomes `on_stage`, then `ai_generate_guest_speech` to make a voice guest speak, or\n`remove_synthetic_guest` to take the guest off stage. Repeating the identical request keeps an active guest and\nits queued lines untouched.",
+        "description": "Bring a synthetic guest on stage with an AI voice or a video URL, or change how it appears.\n\nOnly the community owner or a manager can call this, and a room takes four guests at a time. Guests are always\nshown to the audience as AI (their display name ends in \"(AI)\"). Joining happens in the background (202): call `list_synthetic_guests` to check\nwhen `phase` becomes `on_stage`, then `ai_generate_guest_speech` to make a voice guest speak, or\n`remove_synthetic_guest` to take the guest off stage. Repeating the identical request keeps an active guest and\nits queued lines untouched.",
         "operationId": "bring_synthetic_guest",
         "parameters": [
           {

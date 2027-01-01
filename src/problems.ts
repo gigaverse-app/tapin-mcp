@@ -113,6 +113,41 @@ const FIXED_PROBLEM_HINTS = new Map<string, FixedProblemRule>([
       hint: " This room does not accept attachments.",
     },
   ],
+  [
+    "guest-limit-reached",
+    {
+      statuses: [409],
+      hint: " This room already has as many AI guests as it takes. Remove one with live_remove_synthetic_guest first.",
+    },
+  ],
+  [
+    "guest-not-on-stage",
+    {
+      statuses: [409],
+      hint: " This AI guest is not on stage. Bring it by voice with live_bring_synthetic_guest, then try again. live_list_synthetic_guests shows why a guest left.",
+    },
+  ],
+  [
+    "guest-plays-video",
+    {
+      statuses: [409],
+      hint: " This AI guest plays a video, so it cannot speak. Bring it by voice first.",
+    },
+  ],
+  [
+    "speech-queue-full",
+    {
+      statuses: [409],
+      hint: " This AI guest still has lines waiting. Wait for it to finish, or silence it with live_stop_guest_speech.",
+    },
+  ],
+  [
+    "validation-error",
+    {
+      statuses: [422],
+      hint: " TapIn did not accept one of the values. Check each one against this tool's description.",
+    },
+  ],
 ]);
 
 function isLiveRoomScopedTool(toolName?: string): boolean {

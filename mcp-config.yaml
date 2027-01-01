@@ -328,7 +328,7 @@ tools:
     access: full
     destructive: false
     openWorld: false
-    bodyField: appearance
+    bodyField: media
   live_remove_synthetic_guest:
     method: DELETE
     path: /v1/communities/{community_id}/live/{room_id}/synthetic-guests/{guest_id}
