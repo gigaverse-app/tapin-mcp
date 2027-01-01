@@ -140,7 +140,9 @@ API tools map to approved operations in [`mcp-config.yaml`](mcp-config.yaml) and
 2. Call `live_wait_for_activity` with `community_id` and `room_id`. The first call starts now. Pass `timeoutSeconds: 0` for an immediate checkpoint. Each wait can last up to 25 seconds.
 3. Reuse `nextCursor` as `cursor` even on timeout. Keep filters fixed. For example, use `events: ["chat", "transcript"]`, `hostOnly: true` and `skipScreenShare: true` to follow the host. Omit `events` to include cards and vote changes. Refresh affected snapshots if `gapDetected` is true.
 
-Chat reads omit large media links and empty fields. Sends and edits return short receipts. Pass `full: true` for the complete response. On a shared account, set `assistant` on chat writes or widget publication to label the content. Recognized client names can supply the label automatically. Permissions still come from the signed-in account.
+Chat reads omit large media links and empty fields. Sends and edits return short receipts. Pass `full: true` for the complete response. On a shared account, set `assistant` on chat writes to label the message. Recognized client names can supply the label automatically. Widget text, including quotes and poll questions, stays verbatim. Permissions still come from the signed-in account.
+
+`live_wait_for_activity` requests a short cursor. Pass the most recent `nextCursor` back unchanged, even after a timeout. Short handles last 15 minutes and belong to one user and room. You may get a longer cursor if the server cannot store the checkpoint. Both forms work in the same `cursor` argument. If a handle expires, read recent room activity before starting a new wait without a cursor.
 
 ### Share and read images
 

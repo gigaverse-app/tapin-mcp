@@ -28,7 +28,7 @@ test("assistant labels identify messages without rewriting the author or the sou
   );
 });
 
-test("supported cards use the visible field and preserve options and identifiers", () => {
+test("inferred and legacy explicit labels never change widget content", () => {
   for (const [type, key] of [
     ["poll", "question"],
     ["soundbite", "statement"],
@@ -39,7 +39,10 @@ test("supported cards use the visible field and preserve options and identifiers
     const widget = { type, [key]: "Launch?", id: "original" };
     assert.deepEqual(
       attribute("live_publish_widget", { widget, assistant: "Codex" }),
-      { widget: { ...widget, [key]: "[Codex] Launch?" } },
+      { widget },
     );
+    assert.deepEqual(attribute("live_publish_widget", { widget }, "Claude"), {
+      widget,
+    });
   }
 });

@@ -207,6 +207,7 @@ test("chat defaults to short results and full is a connector-only option", async
 test("room discovery and a filtered resume use the generated read endpoints", async (t) => {
   const { call, calls } = await connect(t);
   await call("live_find_my_rooms", {});
+  assert.equal(calls[0].headers.get("Prefer"), null);
   assert.equal(new URL(calls[0].url).pathname, "/v1/live/rooms");
   const args = {
     ...room,
@@ -217,6 +218,7 @@ test("room discovery and a filtered resume use the generated read endpoints", as
     timeoutSeconds: 25,
   };
   await call("live_wait_for_activity", args);
+  assert.equal(calls[1].headers.get("Prefer"), "short-cursor");
   const url = new URL(calls[1].url);
   assert.equal(
     url.pathname,
@@ -234,7 +236,7 @@ test("room discovery and a filtered resume use the generated read endpoints", as
 });
 
 test("assistant display label stays out of the API fields", async (t) => {
-  const { call, calls } = await connect(t, () =>
+  const { call, calls, tools } = await connect(t, () =>
     Response.json({ messageId: "msg" }),
   );
   await call("live_send_chat", {
@@ -243,6 +245,11 @@ test("assistant display label stays out of the API fields", async (t) => {
     text: "Drum roll!",
   });
   assert.deepEqual(await calls[0].json(), { text: "[Codex] Drum roll!" });
+  assert.equal(
+    tools.find((t) => t.name === "live_publish_widget").inputSchema.properties
+      .assistant,
+    undefined,
+  );
 });
 
 test("local GIF upload requires an explicit directory and never transmits the file path", async (t) => {

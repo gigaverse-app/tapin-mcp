@@ -117,6 +117,9 @@ export async function invoke(
     Authorization: "Api-Key " + grant.apiKey,
     Accept: result === "vtt" ? "text/vtt" : "application/json",
   });
+  // Older API deployments safely ignore this preference and keep returning full cursors.
+  if (tool.name === "live_wait_for_activity")
+    headers.set("Prefer", "short-cursor");
   for (const name of params.query) {
     for (const value of [fields[name] ?? []].flat())
       url.searchParams.append(name, String(value));

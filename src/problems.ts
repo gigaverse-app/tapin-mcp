@@ -183,6 +183,8 @@ export async function problemHint(
 ): Promise<string | undefined> {
   if (response.status < 400 || response.status >= 500) {
     await response.body?.cancel();
+    if (response.status === 503 && toolName === "live_wait_for_activity")
+      return " Activity is temporarily unavailable. Retry with the same cursor to avoid skipping events.";
     return undefined;
   }
 
@@ -199,6 +201,29 @@ export async function problemHint(
 
   if (problem.slug === "no-current-room" && response.status === 404) {
     return noCurrentRoomHint(toolName);
+  }
+
+  if (
+    toolName === "live_wait_for_activity" &&
+    response.status === 400 &&
+    problem.slug === "invalid-request" &&
+    problem.detail === "Invalid cursor"
+  ) {
+    return " Invalid or expired activity cursor. Copy the last nextCursor exactly for this room. If unavailable, check recent activity and restart without a cursor to follow new events.";
+  }
+
+  // Older voice deployments use generic conflict. Match only the known queue
+  // message, never interpolate prose returned by the server.
+  if (
+    toolName === "live_ai_generate_speech" &&
+    response.status === 409 &&
+    (problem.slug === "speech-queue-full" ||
+      (problem.slug === "conflict" &&
+        /^The AI voice still has [1-9]\d* lines to say\. Wait until it has said some of them$/.test(
+          problem.detail ?? "",
+        )))
+  ) {
+    return " The room's speech queue is full. Wait for a line to finish before retrying.";
   }
 
   if (problem.slug === "not-found" && response.status === 404) {

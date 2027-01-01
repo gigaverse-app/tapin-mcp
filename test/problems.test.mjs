@@ -38,6 +38,23 @@ function assertRedacted(hint) {
   assert.ok(!hint.includes("internal"), `leaked server prose in ${hint}`);
 }
 
+test("bad checkpoints and full speech queues get safe, scoped recovery instructions", async () => {
+  const wait = "live_wait_for_activity";
+  const speak = "live_ai_generate_speech";
+  const cursor = await problemHint(problemResponse(400, "invalid-request", "Invalid cursor"), wait);
+  assert.match(cursor, /nextCursor.*without.*cursor/i);
+  assert.match(await problemHint(problemResponse(503, "unavailable"), wait), /same cursor/);
+  const full = "The AI voice still has 5 lines to say. Wait until it has said some of them";
+  for (const response of [problemResponse(409, "conflict", full), problemResponse(409, "speech-queue-full")]) {
+    const hint = await problemHint(response, speak);
+    assertRedacted(hint);
+    assert.match(hint, /queue.*full.*wait/i);
+  }
+  assert.equal(await problemHint(problemResponse(409, "conflict", full), "live_send_chat"), undefined);
+  assert.equal(await problemHint(problemResponse(409, "conflict", full + SECRET_SAMPLES[0]), speak), undefined);
+  assert.equal(await problemHint(problemResponse(400, "invalid-request"), wait), undefined);
+});
+
 test("distinguishes no-current-room between room discovery and room-scoped live tools", async () => {
   const discovery = await problemHint(
     problemResponse(404, "no-current-room"),
