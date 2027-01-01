@@ -36,7 +36,13 @@ export type Binding = {
   body: "application/json" | "multipart/form-data" | null;
   // The one input field that holds the whole request body, when the body is a union.
   bodyField?: string;
-  result: "json" | "vtt" | "empty";
+  result: "json" | "vtt" | "image" | "empty";
+};
+const accepts = {
+  json: "application/json",
+  vtt: "text/vtt",
+  image: "image/jpeg",
+  empty: "application/json",
 };
 export function failure(text: string): CallToolResult {
   return { isError: true, content: [{ type: "text", text }] };
@@ -68,6 +74,18 @@ function imageForm(picture: unknown) {
     jpg ? "picture.jpg" : "picture.png",
   );
   return form;
+}
+
+/** The picture and when it was taken. Clients drop images from results that also have structured content. */
+async function picture(response: Response): Promise<CallToolResult> {
+  const data = new Uint8Array(await response.arrayBuffer());
+  if (!data.byteLength || data.byteLength > maxPictureBytes)
+    return failure("Unexpected TapIn response.");
+  const image = imageResult(data, "image/jpeg");
+  const taken = response.headers.get("last-modified");
+  if (taken)
+    image.content.push({ type: "text", text: "Taken at " + taken + "." });
+  return image;
 }
 
 export async function invoke(
@@ -115,7 +133,7 @@ export async function invoke(
   const url = new URL(path, origins[options.profile ?? "prd"].api);
   const headers = new Headers({
     Authorization: "Api-Key " + grant.apiKey,
-    Accept: result === "vtt" ? "text/vtt" : "application/json",
+    Accept: accepts[result],
   });
   // Older API deployments safely ignore this preference and keep returning full cursors.
   if (tool.name === "live_wait_for_activity")
@@ -169,6 +187,7 @@ export async function invoke(
       return { content: [{ type: "text", text: "Completed." }] };
     if (result === "vtt")
       return { content: [{ type: "text", text: await response.text() }] };
+    if (result === "image") return await picture(response);
     const payload = await response.json();
     const data = compact ? compactChatResult(tool.name, payload) : payload;
     if (!data || typeof data !== "object" || Array.isArray(data))

@@ -58,7 +58,7 @@ test("descriptions only name tools the assistant can call", async (t) => {
 test("descriptions of AI tools say whether AI runs now", async (t) => {
   const { tools } = await connect(t);
   const ai = tools.filter((tool) => tool.name.startsWith("live_ai_"));
-  assert.equal(ai.length, 6);
+  assert.equal(ai.length, 7);
   for (const { name, description } of ai)
     assert.match(
       description,
@@ -310,4 +310,21 @@ test("schema-aware clients accept compact chat receipts", async (t) => {
   );
   const result = await call("live_send_chat", { ...room, text: "Hello" });
   assert.deepEqual(result.structuredContent, { messageId: "m1" });
+});
+
+test("the stage picture is an image that says when it was taken", async (t) => {
+  const jpeg = Buffer.from([255, 216, 255, 224]);
+  const taken = "Thu, 31 Dec 2026 18:12:21 GMT";
+  const { call, calls } = await connect(
+    t,
+    () => new Response(jpeg, { headers: { "Last-Modified": taken } }),
+  );
+  const result = await call("live_get_stage_picture", room);
+  assert.deepEqual(result.content, [
+    { type: "image", data: jpeg.toString("base64"), mimeType: "image/jpeg" },
+    { type: "text", text: `Taken at ${taken}.` },
+  ]);
+  // Some clients drop the image when a result also has structured content.
+  assert.equal(result.structuredContent, undefined);
+  assert.equal(calls[0].headers.get("accept"), "image/jpeg");
 });
