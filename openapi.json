@@ -4246,10 +4246,11 @@
       },
       "GenerateSpeechArguments": {
         "additionalProperties": false,
+        "description": "Input for asking a synthetic voice guest to speak a line.",
         "properties": {
           "source": {
             "$ref": "#/components/schemas/SpeechTextSource",
-            "description": "What the AI voice says."
+            "description": "What the synthetic voice guest says."
           }
         },
         "required": [
@@ -4257,6 +4258,33 @@
         ],
         "title": "GenerateSpeechArguments",
         "type": "object"
+      },
+      "GuestId": {
+        "enum": [
+          "gia",
+          "alice",
+          "bob",
+          "charlie",
+          "dana",
+          "elliot",
+          "fiona",
+          "george",
+          "hannah",
+          "isaac",
+          "julia"
+        ],
+        "title": "GuestId",
+        "type": "string"
+      },
+      "GuestPhase": {
+        "enum": [
+          "joining",
+          "on_stage",
+          "failed",
+          "left"
+        ],
+        "title": "GuestPhase",
+        "type": "string"
       },
       "GuidelineExampleInput": {
         "additionalProperties": false,
@@ -7005,6 +7033,42 @@
         ],
         "title": "PromotionType",
         "type": "string"
+      },
+      "PublicVideoMedia": {
+        "description": "Video synthetic guest media with any query string omitted.",
+        "properties": {
+          "type": {
+            "const": "video",
+            "default": "video",
+            "description": "Guest is on stage playing an HTTPS video file or stream fetched by LiveKit.",
+            "title": "Type",
+            "type": "string"
+          },
+          "url": {
+            "description": "HTTPS video URL with any query string and fragment omitted.",
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "title": "PublicVideoMedia",
+        "type": "object"
+      },
+      "PublicVoiceMedia": {
+        "description": "Voice-only synthetic guest media.",
+        "properties": {
+          "type": {
+            "const": "voice",
+            "default": "voice",
+            "description": "Guest is on stage with a profile picture and AI voice, and no camera.",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "title": "PublicVoiceMedia",
+        "type": "object"
       },
       "PublishOptions": {
         "additionalProperties": false,
@@ -11587,15 +11651,23 @@
         "type": "object"
       },
       "SpeechStoppedResult": {
+        "description": "Confirmation that a synthetic guest was silenced while staying on stage.",
         "properties": {
+          "guestId": {
+            "$ref": "#/components/schemas/GuestId",
+            "description": "Synthetic guest that was silenced."
+          },
           "stopped": {
             "const": true,
             "default": true,
-            "description": "Nothing more is said until you send a new line.",
+            "description": "Nothing more is said until you send a new line. The guest stays on stage.",
             "title": "Stopped",
             "type": "boolean"
           }
         },
+        "required": [
+          "guestId"
+        ],
         "title": "SpeechStoppedResult",
         "type": "object"
       },
@@ -12689,6 +12761,186 @@
         "title": "SupportedWidgetType",
         "type": "string"
       },
+      "SyntheticGuest": {
+        "description": "One synthetic guest from the cast and its state in this live room.",
+        "properties": {
+          "bio": {
+            "description": "Short persona bio shown on the guest's profile.",
+            "title": "Bio",
+            "type": "string"
+          },
+          "displayName": {
+            "description": "Display name shown on stage; always ends in '(AI)' so viewers know the guest is synthetic.",
+            "title": "Displayname",
+            "type": "string"
+          },
+          "id": {
+            "$ref": "#/components/schemas/GuestId",
+            "description": "Synthetic guest identifier to pass to guest routes."
+          },
+          "phase": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GuestPhase"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Lifecycle phase reported by the room monitor for the current visit, or null before it reports or when not wanted."
+          },
+          "picture": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Profile picture URL shown for this guest, or null when the persona has none.",
+            "title": "Picture"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Plain reason why the guest failed or left during this visit, or why an on-stage voice guest's last line could not be spoken (clears once a line is heard).",
+            "title": "Reason"
+          },
+          "wanted": {
+            "anyOf": [
+              {
+                "discriminator": {
+                  "mapping": {
+                    "video": "#/components/schemas/PublicVideoMedia",
+                    "voice": "#/components/schemas/PublicVoiceMedia"
+                  },
+                  "propertyName": "type"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/PublicVoiceMedia"
+                  },
+                  {
+                    "$ref": "#/components/schemas/PublicVideoMedia"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Media the guest was asked to join with in this room, or null when not wanted.",
+            "title": "Wanted"
+          }
+        },
+        "required": [
+          "id",
+          "displayName",
+          "bio"
+        ],
+        "title": "SyntheticGuest",
+        "type": "object"
+      },
+      "SyntheticGuestAcceptedResult": {
+        "description": "A request to bring or reconfigure a synthetic guest was accepted for the room monitor.",
+        "properties": {
+          "displayName": {
+            "description": "Display name shown on stage; always ends in '(AI)'.",
+            "title": "Displayname",
+            "type": "string"
+          },
+          "guestId": {
+            "$ref": "#/components/schemas/GuestId",
+            "description": "Synthetic guest that was requested."
+          },
+          "media": {
+            "description": "Media the guest was asked to join with (query strings are omitted from video URLs).",
+            "discriminator": {
+              "mapping": {
+                "video": "#/components/schemas/PublicVideoMedia",
+                "voice": "#/components/schemas/PublicVoiceMedia"
+              },
+              "propertyName": "type"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PublicVoiceMedia"
+              },
+              {
+                "$ref": "#/components/schemas/PublicVideoMedia"
+              }
+            ],
+            "title": "Media"
+          },
+          "status": {
+            "const": "accepted",
+            "default": "accepted",
+            "description": "Always accepted: joining or changing media happens in the background.",
+            "title": "Status",
+            "type": "string"
+          },
+          "timestamp": {
+            "description": "When this visit was requested.",
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          }
+        },
+        "required": [
+          "guestId",
+          "displayName",
+          "media",
+          "timestamp"
+        ],
+        "title": "SyntheticGuestAcceptedResult",
+        "type": "object"
+      },
+      "SyntheticGuestListResult": {
+        "description": "All synthetic guests in the cast, with what each was asked to do and its live status.",
+        "properties": {
+          "items": {
+            "description": "Every synthetic guest in the cast, with its requested media and live status in this room.",
+            "items": {
+              "$ref": "#/components/schemas/SyntheticGuest"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "SyntheticGuestListResult",
+        "type": "object"
+      },
+      "SyntheticGuestRemovedResult": {
+        "description": "Confirmation that a synthetic guest is no longer wanted in the room.",
+        "properties": {
+          "guestId": {
+            "$ref": "#/components/schemas/GuestId",
+            "description": "Synthetic guest that was removed."
+          },
+          "removed": {
+            "const": true,
+            "default": true,
+            "description": "Always true: the guest is no longer wanted and any queued speech lines were discarded.",
+            "title": "Removed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "guestId"
+        ],
+        "title": "SyntheticGuestRemovedResult",
+        "type": "object"
+      },
       "TargetedUser": {
         "properties": {
           "userId": {
@@ -13579,6 +13831,31 @@
         "title": "ValidationError",
         "type": "object"
       },
+      "VideoMediaInput": {
+        "additionalProperties": false,
+        "description": "Bring the guest on stage playing a video file or live stream fetched by LiveKit.",
+        "properties": {
+          "type": {
+            "const": "video",
+            "description": "Bring the guest with the picture and sound of an HTTPS video file or stream.",
+            "title": "Type",
+            "type": "string"
+          },
+          "url": {
+            "description": "HTTPS URL of the video file or stream for LiveKit to fetch. Must have a host, no credentials, and at most 2048 characters.",
+            "maxLength": 2048,
+            "minLength": 1,
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "url"
+        ],
+        "title": "VideoMediaInput",
+        "type": "object"
+      },
       "VideoModerationResult": {
         "properties": {
           "classification": {
@@ -13641,6 +13918,23 @@
           "disqualified"
         ],
         "title": "VideoModerationResult",
+        "type": "object"
+      },
+      "VoiceMediaInput": {
+        "additionalProperties": false,
+        "description": "Bring the guest on stage with a profile picture and AI speech, and no camera.",
+        "properties": {
+          "type": {
+            "const": "voice",
+            "description": "Bring the guest with an AI voice and profile picture, and no camera.",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "VoiceMediaInput",
         "type": "object"
       },
       "WebhookCommunityScopeEnum": {
@@ -19983,167 +20277,6 @@
           }
         ],
         "summary": "Ai Draft Moderation Settings",
-        "tags": [
-          "Developer API"
-        ]
-      }
-    },
-    "/v1/communities/{community_id}/live/{room_id}/ai/speech/generate": {
-      "post": {
-        "description": "Runs AI now. It says your text aloud to everyone in the room, in an AI voice.\n\nThe voice joins as a participant named \"TapIn AI\", so nobody takes it for a person. The first line takes a few\nseconds to start because the voice has to join. To cut it off, use `stop_speech`.",
-        "operationId": "ai_generate_speech",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "community_id",
-            "required": true,
-            "schema": {
-              "description": "Permanent identifier of a community. It survives a handle change",
-              "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
-              "title": "Community Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "room_id",
-            "required": true,
-            "schema": {
-              "description": "Permanent, opaque identifier of a livestream, the same while live and afterwards",
-              "pattern": "^[A-Za-z0-9_-]+$",
-              "title": "Room Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/GenerateSpeechArguments"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "202": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CommandAcceptedResult"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Invalid request"
-          },
-          "401": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Unauthorized"
-          },
-          "403": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Forbidden"
-          },
-          "404": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Not found"
-          },
-          "409": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "413": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Content too large"
-          },
-          "422": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Validation error"
-          },
-          "429": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Rate limited"
-          },
-          "502": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Upstream dependency failed"
-          },
-          "503": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Temporarily unavailable"
-          }
-        },
-        "security": [
-          {
-            "APIKeyHeader": []
-          }
-        ],
-        "summary": "Ai Generate Speech",
         "tags": [
           "Developer API"
         ]
@@ -29446,157 +29579,6 @@
         ]
       }
     },
-    "/v1/communities/{community_id}/live/{room_id}/speech": {
-      "delete": {
-        "description": "Silence the AI voice within about a second and forget the lines it has not said yet.",
-        "operationId": "stop_speech",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "community_id",
-            "required": true,
-            "schema": {
-              "description": "Permanent identifier of a community. It survives a handle change",
-              "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
-              "title": "Community Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "room_id",
-            "required": true,
-            "schema": {
-              "description": "Permanent, opaque identifier of a livestream, the same while live and afterwards",
-              "pattern": "^[A-Za-z0-9_-]+$",
-              "title": "Room Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SpeechStoppedResult"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Invalid request"
-          },
-          "401": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Unauthorized"
-          },
-          "403": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Forbidden"
-          },
-          "404": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Not found"
-          },
-          "409": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "413": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Content too large"
-          },
-          "422": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Validation error"
-          },
-          "429": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Rate limited"
-          },
-          "502": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Upstream dependency failed"
-          },
-          "503": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Temporarily unavailable"
-          }
-        },
-        "security": [
-          {
-            "APIKeyHeader": []
-          }
-        ],
-        "summary": "Stop Speech",
-        "tags": [
-          "Developer API"
-        ]
-      }
-    },
     "/v1/communities/{community_id}/live/{room_id}/stage/picture": {
       "get": {
         "description": "See the stage as viewers see it: the cameras, screen share and the card on stage, in one JPEG picture.\n\nA new picture is taken every 30 seconds while the room is recording. `Last-Modified` says when.",
@@ -29752,6 +29734,890 @@
           }
         ],
         "summary": "Get Stage Picture",
+        "tags": [
+          "Developer API"
+        ]
+      }
+    },
+    "/v1/communities/{community_id}/live/{room_id}/synthetic-guests": {
+      "get": {
+        "description": "List every synthetic guest in the cast, what each was asked to do in this room, and its phase and reason.\n\nEvery synthetic guest appears on stage marked as AI (its display name ends in \"(AI)\"). Video URLs omit query\nstrings. Call `bring_synthetic_guest` to put a guest on stage or change its media.",
+        "operationId": "list_synthetic_guests",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "community_id",
+            "required": true,
+            "schema": {
+              "description": "Permanent identifier of a community. It survives a handle change",
+              "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+              "title": "Community Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "room_id",
+            "required": true,
+            "schema": {
+              "description": "Permanent, opaque identifier of a livestream, the same while live and afterwards",
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Room Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyntheticGuestListResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Content too large"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Validation error"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Rate limited"
+          },
+          "502": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Upstream dependency failed"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Temporarily unavailable"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "List Synthetic Guests",
+        "tags": [
+          "Developer API"
+        ]
+      }
+    },
+    "/v1/communities/{community_id}/live/{room_id}/synthetic-guests/{guest_id}": {
+      "delete": {
+        "description": "Remove a synthetic guest from the room and discard any queued speech lines.\n\nOnly the community owner or a manager can call this. Guests are shown to the audience as AI. Safe to repeat if\nthe guest is already gone. Call `list_synthetic_guests` to confirm the room's guests, or `bring_synthetic_guest`\nto bring one back.",
+        "operationId": "remove_synthetic_guest",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "guest_id",
+            "required": true,
+            "schema": {
+              "description": "Synthetic guest identifier from `list_synthetic_guests` (for example `gia`, `alice`, `bob`).",
+              "enum": [
+                "gia",
+                "alice",
+                "bob",
+                "charlie",
+                "dana",
+                "elliot",
+                "fiona",
+                "george",
+                "hannah",
+                "isaac",
+                "julia"
+              ],
+              "pattern": "^(gia|alice|bob|charlie|dana|elliot|fiona|george|hannah|isaac|julia)$",
+              "title": "Guest Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "community_id",
+            "required": true,
+            "schema": {
+              "description": "Permanent identifier of a community. It survives a handle change",
+              "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+              "title": "Community Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "room_id",
+            "required": true,
+            "schema": {
+              "description": "Permanent, opaque identifier of a livestream, the same while live and afterwards",
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Room Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyntheticGuestRemovedResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Content too large"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Validation error"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Rate limited"
+          },
+          "502": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Upstream dependency failed"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Temporarily unavailable"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Remove Synthetic Guest",
+        "tags": [
+          "Developer API"
+        ]
+      },
+      "put": {
+        "description": "Bring a synthetic guest on stage with an AI voice or a video URL, or change how it appears.\n\nOnly the community owner or a manager can call this. Guests are always shown to the audience as AI (their\ndisplay name ends in \"(AI)\"). Joining happens in the background (202): call `list_synthetic_guests` to check\nwhen `phase` becomes `on_stage`, then `ai_generate_guest_speech` to make a voice guest speak, or\n`remove_synthetic_guest` to take the guest off stage. Repeating the identical request keeps an active guest and\nits queued lines untouched.",
+        "operationId": "bring_synthetic_guest",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "guest_id",
+            "required": true,
+            "schema": {
+              "description": "Synthetic guest identifier from `list_synthetic_guests` (for example `gia`, `alice`, `bob`).",
+              "enum": [
+                "gia",
+                "alice",
+                "bob",
+                "charlie",
+                "dana",
+                "elliot",
+                "fiona",
+                "george",
+                "hannah",
+                "isaac",
+                "julia"
+              ],
+              "pattern": "^(gia|alice|bob|charlie|dana|elliot|fiona|george|hannah|isaac|julia)$",
+              "title": "Guest Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "community_id",
+            "required": true,
+            "schema": {
+              "description": "Permanent identifier of a community. It survives a handle change",
+              "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+              "title": "Community Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "room_id",
+            "required": true,
+            "schema": {
+              "description": "Permanent, opaque identifier of a livestream, the same while live and afterwards",
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Room Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "discriminator": {
+                  "mapping": {
+                    "video": "#/components/schemas/VideoMediaInput",
+                    "voice": "#/components/schemas/VoiceMediaInput"
+                  },
+                  "propertyName": "type"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/VoiceMediaInput"
+                  },
+                  {
+                    "$ref": "#/components/schemas/VideoMediaInput"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyntheticGuestAcceptedResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Content too large"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Validation error"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Rate limited"
+          },
+          "502": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Upstream dependency failed"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Temporarily unavailable"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Bring Synthetic Guest",
+        "tags": [
+          "Developer API"
+        ]
+      }
+    },
+    "/v1/communities/{community_id}/live/{room_id}/synthetic-guests/{guest_id}/ai/speech/generate": {
+      "post": {
+        "description": "Runs AI now. Make a synthetic voice guest say your exact text aloud to everyone in the room.\n\nOnly the community owner or a manager can call this. The guest is shown to the audience as AI (its display name\nends in \"(AI)\"). Bring the guest with voice media via `bring_synthetic_guest` first. Lines are spoken in order,\nup to 600 characters each and 5 waiting lines. Call `stop_guest_speech` to cut it off while keeping the guest on\nstage, or `list_synthetic_guests` to check `phase` and `reason` (while `on_stage`, a non-null `reason` means the\nlast line could not be spoken and clears once a line is heard).",
+        "operationId": "ai_generate_guest_speech",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "guest_id",
+            "required": true,
+            "schema": {
+              "description": "Synthetic guest identifier from `list_synthetic_guests` (for example `gia`, `alice`, `bob`).",
+              "enum": [
+                "gia",
+                "alice",
+                "bob",
+                "charlie",
+                "dana",
+                "elliot",
+                "fiona",
+                "george",
+                "hannah",
+                "isaac",
+                "julia"
+              ],
+              "pattern": "^(gia|alice|bob|charlie|dana|elliot|fiona|george|hannah|isaac|julia)$",
+              "title": "Guest Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "community_id",
+            "required": true,
+            "schema": {
+              "description": "Permanent identifier of a community. It survives a handle change",
+              "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+              "title": "Community Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "room_id",
+            "required": true,
+            "schema": {
+              "description": "Permanent, opaque identifier of a livestream, the same while live and afterwards",
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Room Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GenerateSpeechArguments"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandAcceptedResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Content too large"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Validation error"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Rate limited"
+          },
+          "502": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Upstream dependency failed"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Temporarily unavailable"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Ai Generate Guest Speech",
+        "tags": [
+          "Developer API"
+        ]
+      }
+    },
+    "/v1/communities/{community_id}/live/{room_id}/synthetic-guests/{guest_id}/speech": {
+      "delete": {
+        "description": "Silence a synthetic guest and forget the lines it has not said yet. The guest stays on stage.\n\nOnly the community owner or a manager can call this. Guests are shown to the audience as AI. Call\n`ai_generate_guest_speech` to send a new line, or `remove_synthetic_guest` to take the guest off stage.",
+        "operationId": "stop_guest_speech",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "guest_id",
+            "required": true,
+            "schema": {
+              "description": "Synthetic guest identifier from `list_synthetic_guests` (for example `gia`, `alice`, `bob`).",
+              "enum": [
+                "gia",
+                "alice",
+                "bob",
+                "charlie",
+                "dana",
+                "elliot",
+                "fiona",
+                "george",
+                "hannah",
+                "isaac",
+                "julia"
+              ],
+              "pattern": "^(gia|alice|bob|charlie|dana|elliot|fiona|george|hannah|isaac|julia)$",
+              "title": "Guest Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "community_id",
+            "required": true,
+            "schema": {
+              "description": "Permanent identifier of a community. It survives a handle change",
+              "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+              "title": "Community Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "room_id",
+            "required": true,
+            "schema": {
+              "description": "Permanent, opaque identifier of a livestream, the same while live and afterwards",
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Room Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpeechStoppedResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Content too large"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Validation error"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Rate limited"
+          },
+          "502": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Upstream dependency failed"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Temporarily unavailable"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Stop Guest Speech",
         "tags": [
           "Developer API"
         ]

@@ -39,7 +39,7 @@ test("reduces full 105-tool catalog bytes substantially while preserving all too
   const compactTools = buildToolCatalog(bindings);
   const metrics = measureCatalog(rawTools, compactTools);
 
-  assert.equal(metrics.toolCount, 105);
+  assert.equal(metrics.toolCount, 108);
   assert.deepEqual(
     compactTools.map((t) => t.name),
     rawTools.map((t) => t.name),
@@ -84,7 +84,7 @@ test("preserves auth boundaries, annotations, descriptions, and localFiles pictu
   const readOnlyBindings = bindings.filter((b) => b.method === "GET");
   const readOnlyCatalog = buildToolCatalog(readOnlyBindings);
 
-  assert.equal(readOnlyCatalog.length, 44);
+  assert.equal(readOnlyCatalog.length, 45);
   assert.ok(
     readOnlyCatalog.every((tool) => tool.annotations?.readOnlyHint === true),
   );
@@ -480,7 +480,7 @@ test("end-to-end MCP server wired with buildToolCatalog lists compact tools and 
   });
 
   const { tools } = await client.listTools();
-  assert.equal(tools.length, 105);
+  assert.equal(tools.length, 108);
   assert.ok(tools.every((tool) => tool.outputSchema === undefined));
 
   const res = await client.callTool({

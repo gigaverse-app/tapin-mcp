@@ -153,7 +153,7 @@ Use `live_upload_chat_attachment` with a public HTTPS `sourceUrl` for a JPEG, PN
 Use `live_get_chat_image` with the room identifiers, `message_id` and a zero-based `attachment_index` to read one image. The connector rechecks message access and returns the original image from a trusted media host. GIF playback depends on the client.
 
 <details open>
-<summary><strong>Live rooms: read (28 tools)</strong></summary>
+<summary><strong>Live rooms: read (29 tools)</strong></summary>
 
 Pass the community’s `id` from `list_communities` as `community_id` to `live_get_current_room`. Pass the `roomId` it returns as `room_id` to the other live tools. Its `capabilities` list what you can do in the room.
 
@@ -168,21 +168,23 @@ Pass the community’s `id` from `list_communities` as `community_id` to `live_g
 </details>
 
 <details>
-<summary><strong>Live rooms: full access (48 write tools)</strong></summary>
+<summary><strong>Live rooms: full access (50 write tools)</strong></summary>
 
 | Category | Tools |
 | :--- | :--- |
 | **Room** | `live_update_room`, `live_publish_room`, `live_end_room`, `live_set_open_stage`, `live_set_anonymous_viewing`, `live_invite_members`, `live_start_recording`, `live_set_recording_visibility`, `live_start_rtmp`, `live_stop_rtmp` |
 | **People** | `live_invite_to_stage`, `live_cancel_stage_invitation`, `live_approve_stage_request`, `live_decline_stage_request`, `live_remove_from_stage`, `live_mute_participant`, `live_mute_chat`, `live_unmute_chat`, `live_add_host`, `live_remove_host`, `live_change_role`, `live_remove_participant` |
+| **AI guests** | `live_bring_synthetic_guest`, `live_remove_synthetic_guest`, `live_stop_guest_speech` |
 | **Chat** | `live_send_chat`, `live_upload_chat_attachment`, `live_edit_message`, `live_delete_message`, `live_heart_message`, `live_unheart_message`, `live_pin_message`, `live_unpin_message`, `live_feature_message`, `live_unfeature_message` |
 | **Stage** | `live_publish_widget`, `live_pin_widget`, `live_unpin_widget`, `live_dismiss_widget`, `live_set_widget_expiry`, `live_reopen_poll`, `live_update_qna_question`, `live_update_qna_stage`, `live_activate_showcase_item`, `live_deactivate_showcase_item` |
-| **AI** | `live_ai_generate_widget`, `live_ai_generate_speech`, `live_stop_speech`, `live_ai_update_widget_settings`, `live_ai_draft_moderation_settings`, `live_ai_update_moderation_settings` |
+| **AI** | `live_ai_generate_widget`, `live_ai_generate_guest_speech`, `live_ai_update_widget_settings`, `live_ai_draft_moderation_settings`, `live_ai_update_moderation_settings` |
 
 </details>
 
 > **Good to know**
-> - **`live_ai_*` tools are the only ones that run AI or change how it behaves.** `live_ai_generate_widget` runs AI and puts the card on stage. `live_ai_generate_speech` says your words aloud in the room as “TapIn AI”, and `live_stop_speech` silences it. `live_ai_draft_moderation_settings` runs AI and returns the rules for you to review. The `settings` tools change what AI does later.
+> - **`live_ai_*` tools are the only ones that run AI or change how it behaves.** `live_ai_generate_widget` runs AI and puts the card on stage. `live_ai_generate_guest_speech` makes an AI guest on stage say your words, and `live_stop_guest_speech` silences it. `live_ai_draft_moderation_settings` runs AI and returns the rules for you to review. The `settings` tools change what AI does later.
 > - **`live_publish_widget` puts up a card you wrote.** Its `widget.type` chooses a poll, quote, sports card or product.
+> - **AI guests** are our own characters, such as Alice, Bob and Gia. The community owner or a manager brings one on stage with `live_bring_synthetic_guest`: with a picture and an AI voice, or playing a video link. Viewers always see “(AI)” in the name. `live_list_synthetic_guests` shows who can come and who is there.
 > - **Giving someone the mic** is `live_invite_to_stage`: the person accepts on their own device. `live_remove_from_stage` takes it back. Only the person can unmute their own microphone.
 > - **Reply with `replyTo`.** It quotes a message. Thread replies (`parentId`) work only in rooms that allow them.
 
@@ -268,7 +270,7 @@ tapin-mcp [command] [options]
 | Flag | Description |
 | :--- | :--- |
 | `--profile <prd\|stg\|dev>` | TapIn environment to target (default: `prd`) |
-| `--access <read-only\|full>` | Restrict the exposed tool catalog (`read-only`: 45 tools, `full`: 106 tools) |
+| `--access <read-only\|full>` | Restrict the exposed tool catalog (`read-only`: 46 tools, `full`: 109 tools) |
 | `--pat` | Authenticate using `TAPIN_API_KEY_FILE` (or `TAPIN_API_KEY`) instead of OS keychain |
 | `-v`, `--version` | Print the installed version |
 | `-h`, `--help` | Show CLI usage and examples |

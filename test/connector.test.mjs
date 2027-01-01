@@ -56,7 +56,7 @@ async function connect(
 test("read-only grants hide and deny writes even if the client cached a full catalog", async (t) => {
   const { client, call, calls } = await connect(t, "read-only");
   const { tools } = await client.listTools();
-  assert.equal(tools.length, 45);
+  assert.equal(tools.length, 46);
   assert.ok(tools.every((tool) => tool.annotations.readOnlyHint));
   assert.equal((await call("delete_event", event)).isError, true);
   assert.equal(
@@ -96,7 +96,7 @@ test("live discovery uses the permanent community ID even when the handle change
 test("full catalog, encoded cursor, safe path and request headers", async (t) => {
   const { client, call, calls } = await connect(t);
   const { tools } = await client.listTools();
-  assert.equal(tools.length, 106);
+  assert.equal(tools.length, 109);
   assert.equal(
     tools.find((x) => x.name === "delete_event").annotations.destructiveHint,
     true,

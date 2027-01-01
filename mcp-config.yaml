@@ -314,17 +314,39 @@ tools:
     destructive: false
     openWorld: false
     bodyField: widget
-  live_ai_generate_speech:
-    method: POST
-    path: /v1/communities/{community_id}/live/{room_id}/ai/speech/generate
-    title: Speak in the room
+  live_list_synthetic_guests:
+    method: GET
+    path: /v1/communities/{community_id}/live/{room_id}/synthetic-guests
+    title: List AI guests
+    access: read
+    destructive: false
+    openWorld: false
+  live_bring_synthetic_guest:
+    method: PUT
+    path: /v1/communities/{community_id}/live/{room_id}/synthetic-guests/{guest_id}
+    title: Bring an AI guest on stage
     access: full
     destructive: false
     openWorld: false
-  live_stop_speech:
+    bodyField: appearance
+  live_remove_synthetic_guest:
     method: DELETE
-    path: /v1/communities/{community_id}/live/{room_id}/speech
-    title: Silence the AI voice
+    path: /v1/communities/{community_id}/live/{room_id}/synthetic-guests/{guest_id}
+    title: Remove an AI guest
+    access: full
+    destructive: false
+    openWorld: false
+  live_ai_generate_guest_speech:
+    method: POST
+    path: /v1/communities/{community_id}/live/{room_id}/synthetic-guests/{guest_id}/ai/speech/generate
+    title: Make an AI guest speak
+    access: full
+    destructive: false
+    openWorld: false
+  live_stop_guest_speech:
+    method: DELETE
+    path: /v1/communities/{community_id}/live/{room_id}/synthetic-guests/{guest_id}/speech
+    title: Silence an AI guest
     access: full
     destructive: false
     openWorld: false
